@@ -166,7 +166,7 @@ func BuildNodeTrajectory(store *TaskStore, taskId, nodeId string) *ConversationT
 	messages := trajectoryNodeMessages(store, taskId, nodeId)
 	invocations := trajectoryNodeInvocations(store, taskId, nodeId)
 	tools := trajectoryNodeTools(store, taskId, nodeId)
-	turns, totals := trajectoryTurnsAndTotals(messages, invocations, tools)
+	turns, totals := trajectoryTurnsAndTotals(messages, invocations, tools, 0)
 	trajectory.Turns = turns
 	trajectory.Totals = totals
 	trajectory.Totals.Requests = len(invocations)

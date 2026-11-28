@@ -193,6 +193,11 @@ func (s *shellState) panelContextOverview(ctx *ui.Context) {
 			return
 		}
 		if used <= 0 {
+			if data.Totals.Context.ResetAt > 0 {
+				kit.Text(ctx, "上下文已重置，等待下一轮", t.Text.Sm).TextColor(t.Muted).SingleLine()
+				kit.Text(ctx, "下一轮请求回报占用后这里会重新显示组成。", t.Text.Xs).TextColor(t.Muted).SingleLine().Ellipsis("…")
+				return
+			}
 			kit.Text(ctx, "暂无真实上下文数据", t.Text.Sm).TextColor(t.Muted).SingleLine()
 			kit.Text(ctx, "模型回报真实占用后这里会显示组成。", t.Text.Xs).TextColor(t.Muted).SingleLine().Ellipsis("…")
 			return

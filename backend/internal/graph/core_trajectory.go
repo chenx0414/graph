@@ -64,6 +64,7 @@ type TrajectoryTiming struct {
 type TrajectoryContext struct {
 	LastTokens int64 `json:"lastTokens"`
 	PeakTokens int64 `json:"peakTokens"`
+	ResetAt    int64 `json:"resetAt,omitempty"`
 }
 
 type TrajectoryRequest struct {
@@ -177,7 +178,7 @@ type trajectoryInvocation struct {
 	Composition *TrajectoryComposition
 }
 
-func trajectoryTurnsAndTotals(messages []trajectoryMessage, invocations []trajectoryInvocation, tools []TrajectoryTool) ([]TrajectoryTurn, TrajectoryTotals) {
+func trajectoryTurnsAndTotals(messages []trajectoryMessage, invocations []trajectoryInvocation, tools []TrajectoryTool, resetAt int64) ([]TrajectoryTurn, TrajectoryTotals) {
 	trajectory := &ConversationTrajectory{Turns: []TrajectoryTurn{}}
 	turns := []TrajectoryTurn{}
 	turnOperations := []map[string]bool{}
@@ -298,9 +299,11 @@ func trajectoryTurnsAndTotals(messages []trajectoryMessage, invocations []trajec
 		}
 	}
 	lastContext, peakContext := int64(0), int64(0)
+	lastContextAt := int64(0)
 	for _, invocation := range invocations {
 		if invocation.Usage.ContextTokens > 0 {
 			lastContext = invocation.Usage.ContextTokens
+			lastContextAt = max(invocation.Dispatched, invocation.Settled)
 			if lastContext > peakContext {
 				peakContext = lastContext
 			}
@@ -315,7 +318,7 @@ func trajectoryTurnsAndTotals(messages []trajectoryMessage, invocations []trajec
 			}
 		}
 	}
-	trajectory.Totals.Context = TrajectoryContext{LastTokens: lastContext, PeakTokens: peakContext}
+	trajectory.Totals.Context = TrajectoryContext{LastTokens: occupancyAfterReset(lastContext, lastContextAt, resetAt), PeakTokens: peakContext, ResetAt: resetAt}
 	trajectory.Totals.Timing.WallMs = trajectory.Totals.DurationMs
 	for _, tool := range tools {
 		trajectory.Totals.Timing.ToolMs += tool.Ms
@@ -325,6 +328,22 @@ func trajectoryTurnsAndTotals(messages []trajectoryMessage, invocations []trajec
 		trajectory.Totals.Timing.OtherMs = trajectory.Totals.Timing.WallMs - occupied
 	}
 	return turns, trajectory.Totals
+}
+
+func contextResetAt(store *TaskStore, taskId string) int64 {
+	reset := kernelRow(store.Db, `SELECT COALESCE(MAX(timestamp),0) AS at FROM events
+		WHERE task_id=? AND type='conversation.context_reset'`, taskId)
+	if reset == nil {
+		return 0
+	}
+	return kernelInt(reset["at"])
+}
+
+func occupancyAfterReset(lastTokens, measuredAt, resetAt int64) int64 {
+	if resetAt > 0 && measuredAt < resetAt {
+		return 0
+	}
+	return lastTokens
 }
 
 func BuildConversationTrajectory(store *TaskStore, conversationId string) *ConversationTrajectory {
@@ -337,7 +356,7 @@ func BuildConversationTrajectory(store *TaskStore, conversationId string) *Conve
 	messages := trajectoryMessages(store, conversationId)
 	invocations := trajectoryInvocations(store, trajectory.TaskId)
 	tools := trajectoryTools(store, trajectory.TaskId)
-	turns, totals := trajectoryTurnsAndTotals(messages, invocations, tools)
+	turns, totals := trajectoryTurnsAndTotals(messages, invocations, tools, contextResetAt(store, trajectory.TaskId))
 	trajectory.Turns = turns
 	trajectory.Totals = totals
 	trajectory.Totals.Compactions = int(kernelInt(kernelRow(store.Db, "SELECT COUNT(*) AS count FROM events WHERE task_id=? AND type='session.compacted'", trajectory.TaskId)["count"]))

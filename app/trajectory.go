@@ -68,6 +68,7 @@ type trajectoryTiming struct {
 type trajectoryContext struct {
 	LastTokens int64 `json:"lastTokens"`
 	PeakTokens int64 `json:"peakTokens"`
+	ResetAt    int64 `json:"resetAt"`
 }
 
 type trajectoryTotals struct {
