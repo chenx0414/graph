@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-11-28T18:45:23Z",
+  "files": [
+    {
+      "bytes": 220,
+      "path": "assertions.json",
+      "sha256": "52a78cc28fa0239a509daf0f4f48a9b45eb636e7f2669334efbb4feec53bfb55"
+    },
+    {
+      "bytes": 1396,
+      "path": "check-01.json",
+      "sha256": "d9877ba1a705e015f56917e29b1b014ace8d61666c98ded56af906a76a9a6571"
+    },
+    {
+      "bytes": 2018,
+      "path": "result.json",
+      "sha256": "3a10bcebf712f58d7adfbb8ef20dfa28bd351bd3b895b66ec9622f2dba366d39"
+    },
+    {
+      "bytes": 56437,
+      "path": "trajectory.png",
+      "sha256": "a571c79530e9667e5827f6a2ac6421b3d4c16c4d3fcaaeb0256751fe6d9fd57a"
+    }
+  ]
+}
