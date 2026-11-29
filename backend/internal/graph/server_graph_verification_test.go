@@ -173,6 +173,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		if baseline == "expected" || staged {
 			evidence := read()
 			if evidence.Baseline == nil || evidence.Baseline.Id != redID || evidence.Baseline.Commit != redCommit {
+				logVerificationAttempts(t, kernel, graphID)
 				t.Fatalf("baseline receipt = %+v, want operation %s at %s", evidence.Baseline, redID, redCommit)
 			}
 		}
@@ -212,6 +213,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 	}
 	evidence := read()
 	if evidence.Status != expected {
+		logVerificationAttempts(t, kernel, graphID)
 		t.Fatalf("verification status = %q, want %q (%s)", evidence.Status, expected, evidence.Reason)
 	}
 	if expected == "passed" && (evidence.Source == nil || evidence.Source.Id != greenID || evidence.Source.Commit != greenCommit ||
@@ -240,6 +242,14 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 type verificationEvidenceView struct {
 	Status, Reason   string
 	Baseline, Source *struct{ Id, Commit string }
+}
+
+func logVerificationAttempts(t *testing.T, kernel *KernelStore, graphID string) {
+	t.Helper()
+	for _, attempt := range graphAcceptanceCheckAttempts(kernel, graphID, "check") {
+		evaluated, _ := kernel.Content.Decode(g5Str(attempt["result"])).(map[string]any)
+		t.Logf("check attempt %v state=%v verificationTarget=%v verificationCommit=%v", attempt["id"], attempt["state"], evaluated["verificationTarget"], evaluated["verificationCommit"])
+	}
 }
 
 func verificationTestDefinition(t *testing.T, staged bool) map[string]any {
