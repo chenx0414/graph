@@ -21,9 +21,10 @@ type GitIdentity struct {
 }
 
 type gitRun struct {
-	Code   int
-	Stdout string
-	Stderr string
+	Code     int
+	Stdout   string
+	Stderr   string
+	TimedOut bool
 }
 
 var gitFlags = []string{
@@ -49,9 +50,33 @@ func gitReal(path string) string {
 }
 
 func runGit(cwd string, args []string, input *string, identity *GitIdentity, extraEnv map[string]string) gitRun {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	result := runGitIdentity("git", cwd, args, input, identity, extraEnv)
+	if result.TimedOut && gitReadOnly(args) {
+		result = runGitIdentity("git", cwd, args, input, identity, extraEnv)
+	}
+	return result
+}
+
+func gitReadOnly(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "status", "rev-parse", "diff", "ls-tree", "cat-file", "show", "log",
+		"rev-list", "merge-base", "for-each-ref", "symbolic-ref":
+		return true
+	}
+	return false
+}
+
+func runGitIdentity(binary, cwd string, args []string, input *string, identity *GitIdentity, extraEnv map[string]string) gitRun {
+	return runGitWithin(binary, cwd, args, input, identity, extraEnv, 15*time.Second)
+}
+
+func runGitWithin(binary, cwd string, args []string, input *string, identity *GitIdentity, extraEnv map[string]string, timeout time.Duration) gitRun {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, gitFlags...), args...)...)
+	cmd := exec.CommandContext(ctx, binary, append(append([]string{}, gitFlags...), args...)...)
 	cmd.Dir = cwd
 	env := os.Environ()
 	name, email := "Graph", "graph@local"
@@ -86,7 +111,8 @@ func runGit(cwd string, args []string, input *string, identity *GitIdentity, ext
 	err := cmd.Run()
 	if err != nil {
 		if _, ok := err.(*exec.ExitError); !ok {
-			return gitRun{Code: 1, Stdout: "", Stderr: err.Error()}
+			return gitRun{Code: 1, Stdout: "", Stderr: err.Error(),
+				TimedOut: ctx.Err() == context.DeadlineExceeded}
 		}
 	}
 	code := 0
@@ -94,7 +120,8 @@ func runGit(cwd string, args []string, input *string, identity *GitIdentity, ext
 		code = cmd.ProcessState.ExitCode()
 	}
 	if code < 0 {
-		code = 1
+		return gitRun{Code: 1, Stdout: "", Stderr: strings.TrimSpace(stderr.String()),
+			TimedOut: ctx.Err() == context.DeadlineExceeded || cmd.ProcessState != nil}
 	}
 	return gitRun{Code: code, Stdout: stdout.String(), Stderr: strings.TrimSpace(stderr.String())}
 }

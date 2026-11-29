@@ -72,7 +72,11 @@ func IsClean(cwd string, ignore []string) bool {
 	for _, item := range ignore {
 		prefixes = append(prefixes, gitReal(item))
 	}
-	for _, record := range parseStatus(GitRaw(cwd, []string{"status", "--porcelain=v1", "-z", "-u"}, nil, nil).Stdout) {
+	status := GitRaw(cwd, []string{"status", "--porcelain=v1", "-z", "-u"}, nil, nil)
+	if status.TimedOut {
+		return false
+	}
+	for _, record := range parseStatus(status.Stdout) {
 		file := gitReal(filepath.Join(cwd, record.Path))
 		matched := false
 		for _, prefix := range prefixes {
