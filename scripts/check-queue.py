@@ -454,6 +454,11 @@ def main():
             # Contract tests over the gate itself. They live in scripts/, so nothing in ./...
             # runs them: a rule nothing executes is the same prose this repository is deleting.
             ("python3", "-m", "unittest", "scripts.test_data_freshness"),
+            # The same question the CI lint job asks, with the same scope: only the
+            # Go files this change touched. Running gofmt over the whole tree would
+            # fail on files that were never formatted and are nobody's change.
+            ("python3", "scripts/gofmt-changed.py"),
+            ("python3", "-m", "unittest", "scripts.test_gofmt_changed"),
         )
         with protect_worktree(common):
             for step in static:

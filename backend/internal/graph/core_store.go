@@ -32,10 +32,10 @@ type TaskRow struct {
 
 type TaskStore struct {
 	*storeState
-	DB   sqlh
-	Db   sqlh
-	Path string
-	pool *sql.DB
+	DB    sqlh
+	Db    sqlh
+	Path  string
+	pool  *sql.DB
 	reads *sql.DB
 	inTx  bool
 }
