@@ -173,7 +173,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		if baseline == "expected" || staged {
 			evidence := read()
 			if evidence.Baseline == nil || evidence.Baseline.Id != redID || evidence.Baseline.Commit != redCommit {
-				logVerificationAttempts(t, kernel, graphID)
+				logVerificationAttempts(t, kernel, graphID, repo)
 				t.Fatalf("baseline receipt = %+v, want operation %s at %s", evidence.Baseline, redID, redCommit)
 			}
 		}
@@ -213,7 +213,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 	}
 	evidence := read()
 	if evidence.Status != expected {
-		logVerificationAttempts(t, kernel, graphID)
+		logVerificationAttempts(t, kernel, graphID, repo)
 		t.Fatalf("verification status = %q, want %q (%s)", evidence.Status, expected, evidence.Reason)
 	}
 	if expected == "passed" && (evidence.Source == nil || evidence.Source.Id != greenID || evidence.Source.Commit != greenCommit ||
@@ -244,11 +244,19 @@ type verificationEvidenceView struct {
 	Baseline, Source *struct{ Id, Commit string }
 }
 
-func logVerificationAttempts(t *testing.T, kernel *KernelStore, graphID string) {
+func logVerificationAttempts(t *testing.T, kernel *KernelStore, graphID, repo string) {
 	t.Helper()
 	for _, attempt := range graphAcceptanceCheckAttempts(kernel, graphID, "check") {
 		evaluated, _ := kernel.Content.Decode(g5Str(attempt["result"])).(map[string]any)
-		t.Logf("check attempt %v state=%v verificationTarget=%v verificationCommit=%v", attempt["id"], attempt["state"], evaluated["verificationTarget"], evaluated["verificationCommit"])
+		target := g5Str(evaluated["verificationTarget"])
+		commit := g5Str(evaluated["verificationCommit"])
+		diff := verificationGit(repo, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", target, commit, "--")
+		tree := verificationGit(repo, "ls-tree", "--full-tree", "-z", commit, "--", "verify.sh")
+		t.Logf("check attempt %v state=%v verificationTarget=%v verificationCommit=%v ancestor=%v onlyBaseline=%v",
+			attempt["id"], attempt["state"], target, commit,
+			verificationGitAncestor(repo, target, commit), verificationOnlyBaseline(repo, target, commit, []string{"verify.sh"}))
+		t.Logf("  diff code=%d stdout=%q stderr=%q tree code=%d stdout=%q stderr=%q",
+			diff.Code, diff.Stdout, diff.Stderr, tree.Code, tree.Stdout, tree.Stderr)
 	}
 }
 
