@@ -1,649 +1,651 @@
 {
-  "_graph": "graph:allow-large-file: the Feature Map is one machine-readable index; every consumer looks up a feature by id and splits would break that contract. The bulk is one row per user-visible feature (drive/evidence/api/measured), not prose that can be moved into its own document.",
-  "schema": 1,
-  "app": "Graph",
-  "surface": "native window (Go + MyGo), daemon HTTP on 127.0.0.1",
-  "cli": "verification/verify-graph",
-  "commandsRef": "../../SKILL.md#drive",
-  "evidenceRoot": "verification/evidence/<run>",
-  "runRoot": "verification/.run/<run>",
-  "proofStandard": "每条 feature 的答案要用三件套：AX 快照（界面）+ daemon API/文件回读（状态）+ PNG 截图（人可复核）；缺一件记 evidence_partial，不得判 pass。",
-  "uncoveredPanels": [
-    "overview",
-    "conversation",
-    "history",
-    "trajectory-request-detail",
-    "trajectory-composition",
+ "_graph": "graph:allow-large-file: the Feature Map is one machine-readable index; every consumer looks up a feature by id and splits would break that contract. The bulk is one row per user-visible feature (drive/evidence/api/measured), not prose that can be moved into its own document.",
+ "schema": 1,
+ "app": "Graph",
+ "surface": "native window (Go + MyGo), daemon HTTP on 127.0.0.1",
+ "cli": "verification/verify-graph",
+ "commandsRef": "../../SKILL.md#drive",
+ "evidenceRoot": "verification/evidence/<run>",
+ "runRoot": "verification/.run/<run>",
+ "proofStandard": "每条 feature 的答案要用三件套：AX 快照（界面）+ daemon API/文件回读（状态）+ PNG 截图（人可复核）；缺一件记 evidence_partial，不得判 pass。",
+ "uncoveredPanels": [
+  "overview",
+  "conversation",
+  "history",
+  "trajectory-request-detail",
+  "trajectory-composition",
+  "trajectory-events",
+  "trajectory-commands",
+  "trajectory-files",
+  "fleet-artifacts",
+  "artifact",
+  "models",
+  "questions",
+  "tasks"
+ ],
+ "uncoveredReasons": {
+  "overview": "概览面板不在默认白板上，必须用户手动开面板；F-07 已证明页签/面板的开关与布局，app/board_view_test.go 证明卡片内容；没有稳定的用户入口能只靠 headless 断言它的业务文案，故不把「打开一个用户没默认打开的面板」冒充功能验证。",
+  "conversation": "对话信息面板（/api/conversations/{id} 的侧栏视图）不在默认白板上；F-04 已逐字证明消息流与 token，F-03 已回读会话列表，这个面板只是同一份数据的另一种投影，所以未单列 journey。",
+  "history": "向上滚动分页（GET /history?before=）需要 1500+ 条消息才会触发；生成这么多消息会让每次 verify 变成几分钟并且只证明分页器，app/history_test.go 已覆盖 loader 的去重与边界，故不放进快速套件。",
+  "trajectory-request-detail": "需要轨迹页里选中一次请求并展开详情；F-04 的替身模型只产生一轮、且默认轨迹页不选请求。真窗口里点选深层面板属于探索而非稳定用户路径，app/trajectory_*_test.go 覆盖渲染。",
+  "trajectory-composition": "轨迹构成需要真实的工具调用/上下文分段；替身模型只回文本、不调工具，空态断言不能证明构成图正确。app/trajectory_context_overview_test.go 覆盖数据映射。",
+  "trajectory-events": "事件面板需要真实运行事件流；替身模型一轮对话只产生少量事件，无法稳定断言事件种类，空态也不算证明。",
+  "trajectory-commands": "命令面板需要 agent 真的执行过命令；验证实例被设计为不跑真实命令（安全边界），所以只能单测覆盖渲染。",
+  "trajectory-files": "文件面板需要 agent 真的读写文件；同上，验证实例不做真实写操作。",
+  "fleet-artifacts": "共享产物需要真实子 agent 产出的 artifact；替身模型一轮不会产生，app/artifacts_test.go 覆盖渲染与链接。",
+  "artifact": "artifact 查看器需要一条真实产物；没有确定性 fixture，且制造它意味着在隔离实例里跑真实工作。",
+  "models": "模型配置面板不在默认白板上；/api/startup 的 modelCount 与 /api/config 已由 F-14/F-04 回读，面板渲染由 app 单测覆盖。",
+  "questions": "待答问题面板需要 agent 真的停下来提问；替身模型不会提问，没有稳定、不打扰用户的方式制造一条待答问题，app 单测覆盖渲染。",
+  "tasks": "任务看板面板需要真实任务；F-15 已回读 /api/tasks 200，F-10 已覆盖编队任务数据；面板本身靠 app 单测，不在快速套件里制造真实任务。"
+ },
+ "features": [
+  {
+   "id": "F-01",
+   "title": "启动与就绪",
+   "priority": "P1",
+   "mode": "daemon+api",
+   "surface": [
+    "cli"
+   ],
+   "entry": "verify-graph launch / doctor",
+   "drive": [
+    "verification/verify-graph doctor",
+    "verification/verify-graph launch",
+    "verification/verify-graph status",
+    "verification/verify-graph cleanup --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-01/assertions.json",
+    "evidence/<run>/F-01/startup.json",
+    "evidence/<run>/F-01/daemon.log"
+   ],
+   "api": [
+    "/api/health",
+    "/api/startup",
+    "/api/conversations"
+   ],
+   "coverage": "cli-self-check",
+   "provenInJourney": true,
+   "measured": "doctor/launch/status/cleanup 自身被 acceptance 黑盒测试覆盖；每次 verify --all 也先经 launch 才可能开始"
+  },
+  {
+   "id": "F-02",
+   "title": "模块导航（侧栏 6 项）",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window"
+   ],
+   "entry": "左侧 rail 六个图标",
+   "drive": [
+    "verification/verify-graph verify --journey F-02-nav",
+    "verification/verify-graph verify --journey F-02-nav --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-02/*.png",
+    "evidence/<run>/F-02/result.json",
+    "evidence/<run>/F-02/summary.json"
+   ],
+   "panels": [
+    "轨迹",
+    "洞察",
+    "编队",
+    "供应商",
+    "资源",
+    "装配",
+    "设置"
+   ],
+   "api": [
+    "/api/conversations",
+    "/api/fleet",
+    "/api/catalog",
+    "/api/providers/magpie",
+    "/api/settings"
+   ],
+   "existingTests": [
+    "app/rail_view_test.go",
+    "app/shell_view_test.go"
+   ],
+   "scenario": "scenarios/F-02-nav.json",
+   "command": "verification/verify-graph verify --journey F-02-nav",
+   "measured": "46 步：六个 rail 文字 + 每页自己的页签/面板窗口；无 API 检查",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-02-nav --lane window",
+   "coverage": "headless+window"
+  },
+  {
+   "id": "F-03",
+   "title": "会话列表与切换",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "左栏 main agent 会话卡片 + 「新对话」入口 + 会话行",
+   "drive": [
+    "verification/verify-graph verify --journey F-03-conversations",
+    "verification/verify-graph verify --journey F-03-conversations --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-03/*.png",
+    "evidence/<run>/F-03/result.json",
+    "evidence/<run>/F-03/summary.json"
+   ],
+   "api": [
+    "/api/conversations",
+    "/api/conversations/{id}"
+   ],
+   "existingTests": [
+    "app/shell_test.go",
+    "app/conversations_test.go",
+    "app/new_conversation_test.go",
+    "backend/internal/graph/core_conversation_chat_role_test.go"
+   ],
+   "scenario": "scenarios/F-03-conversations.json",
+   "command": "verification/verify-graph verify --journey F-03-conversations",
+   "measured": "5 步 + 1 个 API 检查：会话列表标题 + main agent 卡片；/api/conversations 200；「新对话」入口在无项目时先开空草稿，首条消息才创建 chat 会话并列入侧栏",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-03-conversations --lane window",
+   "coverage": "headless+window"
+  },
+  {
+   "id": "F-04",
+   "title": "对话流渲染与消息操作",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "中栏消息流",
+   "drive": [
+    "verification/verify-graph verify --journey F-04-conversation",
+    "verification/verify-graph verify --journey F-04-conversation --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-04/conversation.png",
+    "evidence/<run>/F-04/result.json",
+    "evidence/<run>/F-04/assertions.json"
+   ],
+   "api": [
+    "/api/conversations/{id}",
+    "/api/conversations/{id}/history",
+    "/api/startup"
+   ],
+   "existingTests": [
+    "app/chat_activity_test.go",
+    "app/chat_node_test.go",
+    "app/background_notice_test.go"
+   ],
+   "scenario": "scenarios/F-04-conversation.json",
+   "command": "verification/verify-graph verify --journey F-04-conversation",
+   "measured": "6 步 + 2 个 API 检查：execute 实例里替身模型真的跑完一轮，消息流出现用户句与 assistant 回答（逐字）",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-04-conversation --lane window",
+   "coverage": "seeded-execute"
+  },
+  {
+   "id": "F-05",
+   "title": "输入区（composer）",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window"
+   ],
+   "entry": "中栏底部 消息/附件/模型/暂停",
+   "drive": [
+    "verification/verify-graph verify --journey F-05-composer",
+    "verification/verify-graph verify --journey F-05-composer --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-05/*.png",
+    "evidence/<run>/F-05/result.json",
+    "evidence/<run>/F-05/summary.json"
+   ],
+   "api": [
+    "/api/settings",
+    "/api/projects/{id}/entries"
+   ],
+   "existingTests": [
+    "app/composer_menu_test.go",
+    "app/composer_trigger_test.go"
+   ],
+   "scenario": "scenarios/F-05-composer.json",
+   "command": "verification/verify-graph verify --journey F-05-composer",
+   "measured": "6 步 + 2 个 prepare + 1 个 API 检查：composer 出现，键入后 `消息` 的 AX value 逐字等于输入，消息数不变",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-05-composer --lane window",
+   "coverage": "headless+window"
+  },
+  {
+   "id": "F-06",
+   "title": "上下文窗口三页签",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "底部 当前上下文窗口（上下文/System Prompt/工具声明）",
+   "drive": [
+    "verification/verify-graph verify --journey F-06",
+    "verification/verify-graph verify --journey F-06 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-06/prompt.json",
+    "evidence/<run>/F-06/system-prompt.png"
+   ],
+   "api": [
+    "/api/tasks/{taskId}/nodes/{nodeId}/prompt"
+   ],
+   "existingTests": [
+    "app/prompt_record_test.go"
+   ],
+   "scenario": "scenarios/F-06.json",
+   "command": "verification/verify-graph verify --journey F-06",
+   "windowCommand": "verification/verify-graph verify --journey F-06 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "10 步 + 1 个 API 检查：`当前上下文窗口` 与三个页签按钮；空态时页签可跳过"
+  },
+  {
+   "id": "F-07",
+   "title": "白板布局与面板管理",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "state"
+   ],
+   "entry": "主区页签栏 + 面板右上角 在新标签页打开/移除",
+   "drive": [
+    "verification/verify-graph verify --journey F-07",
+    "verification/verify-graph verify --journey F-07 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-07/whiteboard.json",
+    "evidence/<run>/F-07/board.png"
+   ],
+   "panels": [
+    "context-overview",
+    "agent-network",
+    "agent",
+    "trajectory"
+   ],
+   "existingTests": [
+    "app/board_drag_test.go",
+    "app/board_view_test.go",
+    "app/shell_layout_test.go"
+   ],
+   "scenario": "scenarios/F-07.json",
+   "command": "verification/verify-graph verify --journey F-07",
+   "windowCommand": "verification/verify-graph verify --journey F-07 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "7 步 + 1 个 API 检查：默认 `标签页 白板`、点侧栏开页签、页签切换与移除"
+  },
+  {
+   "id": "F-08",
+   "title": "轨迹页（12 个量化面板）",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「轨迹」",
+   "drive": [
+    "verification/verify-graph verify --journey F-08",
+    "verification/verify-graph verify --journey F-08 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-08/trajectory.json",
+    "evidence/<run>/F-08/trajectory.png"
+   ],
+   "panels": [
+    "trajectory-summary",
+    "trajectory-tokens",
+    "context-overview",
+    "trajectory-timing",
+    "trajectory-trend",
     "trajectory-events",
     "trajectory-commands",
     "trajectory-files",
+    "trajectory-composition",
+    "trajectory-requests",
+    "trajectory-agents",
+    "trajectory-request-detail"
+   ],
+   "api": [
+    "/api/conversations/{id}/trajectory",
+    "/api/tasks/{taskId}/nodes/{nodeId}/trajectory"
+   ],
+   "existingTests": [
+    "app/trajectory_context_overview_test.go"
+   ],
+   "scenario": "scenarios/F-08.json",
+   "command": "verification/verify-graph verify --journey F-08",
+   "windowCommand": "verification/verify-graph verify --journey F-08 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "6 步 + 1 个 API 检查：`标签页 轨迹量化` + 量化面板；/api/trajectory/insights 200"
+  },
+  {
+   "id": "F-10",
+   "title": "编队页",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「编队」→ 打开任务图 → 验证证据",
+   "drive": [
+    "verification/verify-graph verify --journey F-10",
+    "verification/verify-graph verify --journey F-10 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-10/fleet.json",
+    "evidence/<run>/F-10/fleet.png"
+   ],
+   "panels": [
+    "fleet-kpi",
+    "agent-network",
+    "fleet-collaboration",
+    "fleet-tasks",
+    "fleet-events",
     "fleet-artifacts",
-    "artifact",
-    "models",
-    "questions",
-    "tasks"
-  ],
-  "uncoveredReasons": {
-    "overview": "概览面板不在默认白板上，必须用户手动开面板；F-07 已证明页签/面板的开关与布局，app/board_view_test.go 证明卡片内容；没有稳定的用户入口能只靠 headless 断言它的业务文案，故不把「打开一个用户没默认打开的面板」冒充功能验证。",
-    "conversation": "对话信息面板（/api/conversations/{id} 的侧栏视图）不在默认白板上；F-04 已逐字证明消息流与 token，F-03 已回读会话列表，这个面板只是同一份数据的另一种投影，所以未单列 journey。",
-    "history": "向上滚动分页（GET /history?before=）需要 1500+ 条消息才会触发；生成这么多消息会让每次 verify 变成几分钟并且只证明分页器，app/history_test.go 已覆盖 loader 的去重与边界，故不放进快速套件。",
-    "trajectory-request-detail": "需要轨迹页里选中一次请求并展开详情；F-04 的替身模型只产生一轮、且默认轨迹页不选请求。真窗口里点选深层面板属于探索而非稳定用户路径，app/trajectory_*_test.go 覆盖渲染。",
-    "trajectory-composition": "轨迹构成需要真实的工具调用/上下文分段；替身模型只回文本、不调工具，空态断言不能证明构成图正确。app/trajectory_context_overview_test.go 覆盖数据映射。",
-    "trajectory-events": "事件面板需要真实运行事件流；替身模型一轮对话只产生少量事件，无法稳定断言事件种类，空态也不算证明。",
-    "trajectory-commands": "命令面板需要 agent 真的执行过命令；验证实例被设计为不跑真实命令（安全边界），所以只能单测覆盖渲染。",
-    "trajectory-files": "文件面板需要 agent 真的读写文件；同上，验证实例不做真实写操作。",
-    "fleet-artifacts": "共享产物需要真实子 agent 产出的 artifact；替身模型一轮不会产生，app/artifacts_test.go 覆盖渲染与链接。",
-    "artifact": "artifact 查看器需要一条真实产物；没有确定性 fixture，且制造它意味着在隔离实例里跑真实工作。",
-    "models": "模型配置面板不在默认白板上；/api/startup 的 modelCount 与 /api/config 已由 F-14/F-04 回读，面板渲染由 app 单测覆盖。",
-    "questions": "待答问题面板需要 agent 真的停下来提问；替身模型不会提问，没有稳定、不打扰用户的方式制造一条待答问题，app 单测覆盖渲染。",
-    "tasks": "任务看板面板需要真实任务；F-15 已回读 /api/tasks 200，F-10 已覆盖编队任务数据；面板本身靠 app 单测，不在快速套件里制造真实任务。"
+    "agent-detail",
+    "graph-dag"
+   ],
+   "api": [
+    "/api/fleet",
+    "/api/tasks",
+    "/api/tasks/{taskId}/graph/topology"
+   ],
+   "existingTests": [
+    "backend/internal/graph/server_graph_verification_test.go",
+    "app/fleet_detail_test.go",
+    "app/fleet_graph_test.go",
+    "app/fleet_view_test.go"
+   ],
+   "scenario": "scenarios/F-10.json",
+   "command": "verification/verify-graph verify --journey F-10",
+   "windowCommand": "verification/verify-graph verify --journey F-10 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "5 步 + 1 个 API 检查：`标签页 编队` + 编队面板；/api/fleet 200（不断言随调度漂移的计数）"
   },
-  "features": [
-    {
-      "id": "F-01",
-      "title": "启动与就绪",
-      "priority": "P1",
-      "mode": "daemon+api",
-      "surface": [
-        "cli"
-      ],
-      "entry": "verify-graph launch / doctor",
-      "drive": [
-        "verification/verify-graph doctor",
-        "verification/verify-graph launch",
-        "verification/verify-graph status",
-        "verification/verify-graph cleanup --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-01/assertions.json",
-        "evidence/<run>/F-01/startup.json",
-        "evidence/<run>/F-01/daemon.log"
-      ],
-      "api": [
-        "/api/health",
-        "/api/startup",
-        "/api/conversations"
-      ],
-      "coverage": "cli-self-check",
-      "provenInJourney": true,
-      "measured": "doctor/launch/status/cleanup 自身被 acceptance 黑盒测试覆盖；每次 verify --all 也先经 launch 才可能开始"
-    },
-    {
-      "id": "F-02",
-      "title": "模块导航（侧栏 6 项）",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window"
-      ],
-      "entry": "左侧 rail 六个图标",
-      "drive": [
-        "verification/verify-graph verify --journey F-02-nav",
-        "verification/verify-graph verify --journey F-02-nav --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-02/*.png",
-        "evidence/<run>/F-02/result.json",
-        "evidence/<run>/F-02/summary.json"
-      ],
-      "panels": [
-        "轨迹",
-        "洞察",
-        "编队",
-        "供应商",
-        "资源",
-        "装配",
-        "设置"
-      ],
-      "api": [
-        "/api/conversations",
-        "/api/fleet",
-        "/api/catalog",
-        "/api/providers/magpie",
-        "/api/settings"
-      ],
-      "existingTests": [
-        "app/rail_view_test.go",
-        "app/shell_view_test.go"
-      ],
-      "scenario": "scenarios/F-02-nav.json",
-      "command": "verification/verify-graph verify --journey F-02-nav",
-      "measured": "46 步：六个 rail 文字 + 每页自己的页签/面板窗口；无 API 检查",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-02-nav --lane window",
-      "coverage": "headless+window"
-    },
-    {
-      "id": "F-03",
-      "title": "会话列表与切换",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "左栏 main agent 会话卡片 + 会话行",
-      "drive": [
-        "verification/verify-graph verify --journey F-03-conversations",
-        "verification/verify-graph verify --journey F-03-conversations --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-03/*.png",
-        "evidence/<run>/F-03/result.json",
-        "evidence/<run>/F-03/summary.json"
-      ],
-      "api": [
-        "/api/conversations",
-        "/api/conversations/{id}"
-      ],
-      "existingTests": [
-        "app/shell_test.go",
-        "app/conversations_test.go"
-      ],
-      "scenario": "scenarios/F-03-conversations.json",
-      "command": "verification/verify-graph verify --journey F-03-conversations",
-      "measured": "5 步 + 1 个 API 检查：会话列表标题 + main agent 卡片；/api/conversations 200",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-03-conversations --lane window",
-      "coverage": "headless+window"
-    },
-    {
-      "id": "F-04",
-      "title": "对话流渲染与消息操作",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "中栏消息流",
-      "drive": [
-        "verification/verify-graph verify --journey F-04-conversation",
-        "verification/verify-graph verify --journey F-04-conversation --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-04/conversation.png",
-        "evidence/<run>/F-04/result.json",
-        "evidence/<run>/F-04/assertions.json"
-      ],
-      "api": [
-        "/api/conversations/{id}",
-        "/api/conversations/{id}/history",
-        "/api/startup"
-      ],
-      "existingTests": [
-        "app/chat_activity_test.go",
-        "app/chat_node_test.go",
-        "app/background_notice_test.go"
-      ],
-      "scenario": "scenarios/F-04-conversation.json",
-      "command": "verification/verify-graph verify --journey F-04-conversation",
-      "measured": "6 步 + 2 个 API 检查：execute 实例里替身模型真的跑完一轮，消息流出现用户句与 assistant 回答（逐字）",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-04-conversation --lane window",
-      "coverage": "seeded-execute"
-    },
-    {
-      "id": "F-05",
-      "title": "输入区（composer）",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window"
-      ],
-      "entry": "中栏底部 消息/附件/模型/暂停",
-      "drive": [
-        "verification/verify-graph verify --journey F-05-composer",
-        "verification/verify-graph verify --journey F-05-composer --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-05/*.png",
-        "evidence/<run>/F-05/result.json",
-        "evidence/<run>/F-05/summary.json"
-      ],
-      "api": [
-        "/api/settings",
-        "/api/projects/{id}/entries"
-      ],
-      "existingTests": [
-        "app/composer_menu_test.go",
-        "app/composer_trigger_test.go"
-      ],
-      "scenario": "scenarios/F-05-composer.json",
-      "command": "verification/verify-graph verify --journey F-05-composer",
-      "measured": "6 步 + 2 个 prepare + 1 个 API 检查：composer 出现，键入后 `消息` 的 AX value 逐字等于输入，消息数不变",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-05-composer --lane window",
-      "coverage": "headless+window"
-    },
-    {
-      "id": "F-06",
-      "title": "上下文窗口三页签",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "底部 当前上下文窗口（上下文/System Prompt/工具声明）",
-      "drive": [
-        "verification/verify-graph verify --journey F-06",
-        "verification/verify-graph verify --journey F-06 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-06/prompt.json",
-        "evidence/<run>/F-06/system-prompt.png"
-      ],
-      "api": [
-        "/api/tasks/{taskId}/nodes/{nodeId}/prompt"
-      ],
-      "existingTests": [
-        "app/prompt_record_test.go"
-      ],
-      "scenario": "scenarios/F-06.json",
-      "command": "verification/verify-graph verify --journey F-06",
-      "windowCommand": "verification/verify-graph verify --journey F-06 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "10 步 + 1 个 API 检查：`当前上下文窗口` 与三个页签按钮；空态时页签可跳过"
-    },
-    {
-      "id": "F-07",
-      "title": "白板布局与面板管理",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "state"
-      ],
-      "entry": "主区页签栏 + 面板右上角 在新标签页打开/移除",
-      "drive": [
-        "verification/verify-graph verify --journey F-07",
-        "verification/verify-graph verify --journey F-07 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-07/whiteboard.json",
-        "evidence/<run>/F-07/board.png"
-      ],
-      "panels": [
-        "context-overview",
-        "agent-network",
-        "agent",
-        "trajectory"
-      ],
-      "existingTests": [
-        "app/board_drag_test.go",
-        "app/board_view_test.go",
-        "app/shell_layout_test.go"
-      ],
-      "scenario": "scenarios/F-07.json",
-      "command": "verification/verify-graph verify --journey F-07",
-      "windowCommand": "verification/verify-graph verify --journey F-07 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "7 步 + 1 个 API 检查：默认 `标签页 白板`、点侧栏开页签、页签切换与移除"
-    },
-    {
-      "id": "F-08",
-      "title": "轨迹页（12 个量化面板）",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「轨迹」",
-      "drive": [
-        "verification/verify-graph verify --journey F-08",
-        "verification/verify-graph verify --journey F-08 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-08/trajectory.json",
-        "evidence/<run>/F-08/trajectory.png"
-      ],
-      "panels": [
-        "trajectory-summary",
-        "trajectory-tokens",
-        "context-overview",
-        "trajectory-timing",
-        "trajectory-trend",
-        "trajectory-events",
-        "trajectory-commands",
-        "trajectory-files",
-        "trajectory-composition",
-        "trajectory-requests",
-        "trajectory-agents",
-        "trajectory-request-detail"
-      ],
-      "api": [
-        "/api/conversations/{id}/trajectory",
-        "/api/tasks/{taskId}/nodes/{nodeId}/trajectory"
-      ],
-      "existingTests": [
-        "app/trajectory_context_overview_test.go"
-      ],
-      "scenario": "scenarios/F-08.json",
-      "command": "verification/verify-graph verify --journey F-08",
-      "windowCommand": "verification/verify-graph verify --journey F-08 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "6 步 + 1 个 API 检查：`标签页 轨迹量化` + 量化面板；/api/trajectory/insights 200"
-    },
-    {
-      "id": "F-10",
-      "title": "编队页",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「编队」→ 打开任务图 → 验证证据",
-      "drive": [
-        "verification/verify-graph verify --journey F-10",
-        "verification/verify-graph verify --journey F-10 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-10/fleet.json",
-        "evidence/<run>/F-10/fleet.png"
-      ],
-      "panels": [
-        "fleet-kpi",
-        "agent-network",
-        "fleet-collaboration",
-        "fleet-tasks",
-        "fleet-events",
-        "fleet-artifacts",
-        "agent-detail",
-        "graph-dag"
-      ],
-      "api": [
-        "/api/fleet",
-        "/api/tasks",
-        "/api/tasks/{taskId}/graph/topology"
-      ],
-      "existingTests": [
-        "backend/internal/graph/server_graph_verification_test.go",
-        "app/fleet_detail_test.go",
-        "app/fleet_graph_test.go",
-        "app/fleet_view_test.go"
-      ],
-      "scenario": "scenarios/F-10.json",
-      "command": "verification/verify-graph verify --journey F-10",
-      "windowCommand": "verification/verify-graph verify --journey F-10 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "5 步 + 1 个 API 检查：`标签页 编队` + 编队面板；/api/fleet 200（不断言随调度漂移的计数）"
-    },
-    {
-      "id": "F-11",
-      "title": "供应商页",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「供应商」",
-      "drive": [
-        "verification/verify-graph verify --journey F-11",
-        "verification/verify-graph verify --journey F-11 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-11/magpie.json",
-        "evidence/<run>/F-11/providers.png"
-      ],
-      "panels": [
-        "providers"
-      ],
-      "api": [
-        "/api/providers/magpie",
-        "/api/providers"
-      ],
-      "existingTests": [
-        "app/providers_page_test.go"
-      ],
-      "scenario": "scenarios/F-11.json",
-      "command": "verification/verify-graph verify --journey F-11",
-      "windowCommand": "verification/verify-graph verify --journey F-11 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "4 步 + 2 个 API 检查：`供应商窗口`；/api/providers、/api/providers/magpie 200"
-    },
-    {
-      "id": "F-12",
-      "title": "资源（能力）页",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「资源」",
-      "drive": [
-        "verification/verify-graph verify --journey F-12",
-        "verification/verify-graph verify --journey F-12 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-12/catalog.json",
-        "evidence/<run>/F-12/resources.png"
-      ],
-      "panels": [
-        "capabilities"
-      ],
-      "api": [
-        "/api/catalog",
-        "/api/extensions/status"
-      ],
-      "scenario": "scenarios/F-12.json",
-      "command": "verification/verify-graph verify --journey F-12",
-      "windowCommand": "verification/verify-graph verify --journey F-12 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "4 步 + 2 个 API 检查：`资源库窗口`；/api/catalog、/api/capabilities/config 200"
-    },
-    {
-      "id": "F-13",
-      "title": "装配页",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「装配」",
-      "drive": [
-        "verification/verify-graph verify --journey F-13",
-        "verification/verify-graph verify --journey F-13 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-13/catalog.json",
-        "evidence/<run>/F-13/assemblies.png"
-      ],
-      "panels": [
-        "assemblies"
-      ],
-      "api": [
-        "/api/catalog",
-        "/api/catalog/combinations"
-      ],
-      "scenario": "scenarios/F-13.json",
-      "command": "verification/verify-graph verify --journey F-13",
-      "windowCommand": "verification/verify-graph verify --journey F-13 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "4 步 + 1 个 API 检查：`能力装配窗口`；/api/catalog 200"
-    },
-    {
-      "id": "F-14",
-      "title": "设置页",
-      "priority": "P1",
-      "mode": "window+api",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "侧栏「设置」",
-      "drive": [
-        "verification/verify-graph verify --journey F-14",
-        "verification/verify-graph verify --journey F-14 --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-14/config.before.json",
-        "evidence/<run>/F-14/settings.png"
-      ],
-      "panels": [
-        "settings"
-      ],
-      "api": [
-        "/api/settings",
-        "/api/config",
-        "/api/startup",
-        "/api/limits"
-      ],
-      "scenario": "scenarios/F-14.json",
-      "command": "verification/verify-graph verify --journey F-14",
-      "windowCommand": "verification/verify-graph verify --journey F-14 --lane window",
-      "provenInJourney": true,
-      "coverage": "headless+window",
-      "measured": "5 步 + 3 个 API 检查：`标签页 运行设置` + `运行设置`；/api/config、/api/limits、/api/startup 200"
-    },
-    {
-      "id": "F-15",
-      "title": "托盘与系统通知",
-      "priority": "P2",
-      "mode": "window+api",
-      "surface": [
-        "window"
-      ],
-      "entry": "菜单栏 Graph 图标",
-      "drive": [
-        "verification/verify-graph verify --journey F-15-tray",
-        "verification/verify-graph verify --journey F-15-tray --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-15/tray.png",
-        "evidence/<run>/F-15/surface.json",
-        "evidence/<run>/F-15/notifications.json"
-      ],
-      "api": [
-        "/api/tasks"
-      ],
-      "scenario": "scenarios/F-15-tray.json",
-      "command": "verification/verify-graph verify --journey F-15-tray",
-      "measured": "6 步 + 1 个 API 检查：真实窗口进程的 menu-bar-extras 里出现 `打开 Graph` 与 `退出 Graph`（只读，绝不点这两个项）",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-15-tray --lane window",
-      "coverage": "surface"
-    },
-    {
-      "id": "F-16",
-      "title": "空态与错误态",
-      "priority": "P1",
-      "mode": "daemon+api+window",
-      "surface": [
-        "window",
-        "api"
-      ],
-      "entry": "任意页面（停 daemon / 去 cookie / 空数据）",
-      "drive": [
-        "verification/verify-graph verify --journey F-16-empty-and-error",
-        "verification/verify-graph verify --journey F-16-empty-and-error --lane window",
-        "verification/verify-graph evidence verify --run <run>"
-      ],
-      "evidence": [
-        "evidence/<run>/F-16/*.png",
-        "evidence/<run>/F-16/result.json",
-        "evidence/<run>/F-16/summary.json"
-      ],
-      "api": [
-        "/api/conversations",
-        "/api/fleet"
-      ],
-      "existingTests": [
-        "app/skeleton_pages_test.go",
-        "app/shell_view_test.go"
-      ],
-      "scenario": "scenarios/F-16-empty-and-error.json",
-      "command": "verification/verify-graph verify --journey F-16-empty-and-error",
-      "measured": "9 步 + 3 个 API 检查：空实例下编队/资源页仍渲染面板；/api/health、/api/startup、/api/fleet 200",
-      "provenInJourney": true,
-      "windowCommand": "verification/verify-graph verify --journey F-16-empty-and-error --lane window",
-      "coverage": "headless+window"
-    },
-    {
-      "id": "F-17",
-      "title": "验证驱动开发",
-      "entry": "会话中的验证草稿 → 确认草稿 → 任务图的验证证据",
-      "api": [
-        "/api/orchestration/work/{workId}/confirm",
-        "/api/tasks/{taskId}/graph/topology"
-      ],
-      "existingTests": [
-        "backend/internal/graph/server_work_verification_test.go",
-        "backend/internal/graph/server_graph_verification_test.go",
-        "app/work_verification_test.go"
-      ],
-      "drive": [
-        "go -C backend test ./internal/graph -run 'TestVerificationWorkStartsOnlyFromTheConfirmedRevision|TestImplementationRequiresTheExpectedFailureBeforeDispatch|TestGraphVerificationPublishesFailureAndPassForTheSameCheck' && go -C app test . -run 'TestDesktopConfirmsTheVerificationDraftItShows|TestGraphPageShowsVerificationEvidence'"
-      ],
-      "command": "go -C backend test ./internal/graph -run 'TestVerificationWorkStartsOnlyFromTheConfirmedRevision|TestImplementationRequiresTheExpectedFailureBeforeDispatch|TestGraphVerificationPublishesFailureAndPassForTheSameCheck' && go -C app test . -run 'TestDesktopConfirmsTheVerificationDraftItShows|TestGraphPageShowsVerificationEvidence'"
-    },
-    {
-      "id": "F-18",
-      "title": "RSI 激活与重载",
-      "entry": "全局主管工具 apply_rsi_change",
-      "api": [
-        "/api/app/rsi/status",
-        "/api/app/rsi/restart-ack"
-      ],
-      "existingTests": [
-        "backend/internal/graph/runtime_rsi_apply_activation_test.go",
-        "backend/internal/graph/runtime_rsi_app_install_test.go"
-      ],
-      "command": "go -C backend test ./internal/graph -count=1 -run 'TestRsiActivationOfAnExistingCommit|TestInstallVerdict'",
-      "drive": [
-        "go -C backend test ./internal/graph -count=1 -run 'TestRsiActivationOfAnExistingCommit|TestInstallVerdict'"
-      ]
-    }
-  ],
-  "verifiedAt": "2026-11-17T15:48+08:00",
-  "lastVerifiedRun": {
-    "at": "2026-11-17T15:47:58+08:00",
-    "headless": {
-      "run": "a8290242",
-      "executeRun": "e353d253",
-      "passed": 23,
-      "total": 23,
-      "durationMs": 56000
-    },
-    "window": {
-      "run": "6473fb09",
-      "executeRun": "c0405509",
-      "passed": 23,
-      "total": 23,
-      "durationMs": 274000
-    },
-    "evidenceVerify": "104 + 6 files, problems: []（headless）；104 + 6（window）"
+  {
+   "id": "F-11",
+   "title": "供应商页",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「供应商」",
+   "drive": [
+    "verification/verify-graph verify --journey F-11",
+    "verification/verify-graph verify --journey F-11 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-11/magpie.json",
+    "evidence/<run>/F-11/providers.png"
+   ],
+   "panels": [
+    "providers"
+   ],
+   "api": [
+    "/api/providers/magpie",
+    "/api/providers"
+   ],
+   "existingTests": [
+    "app/providers_page_test.go"
+   ],
+   "scenario": "scenarios/F-11.json",
+   "command": "verification/verify-graph verify --journey F-11",
+   "windowCommand": "verification/verify-graph verify --journey F-11 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "4 步 + 2 个 API 检查：`供应商窗口`；/api/providers、/api/providers/magpie 200"
   },
-  "verifyAllCommand": "cd verification && ./verify-graph verify --all",
-  "lanes": {
-    "headless": "真实 app 视图代码经 MyGo tester 渲染，覆盖布局与交互状态机；不需要窗口权限",
-    "window": "同一 journey 在真实 Graph 窗口里由 agent-desktop 按 role+name 点击/键入，并留 AX dump + PNG",
-    "surface": "窗口看不到的 shell surface（F-15 menu-bar-extras）；只读并点未命名根，绝不点 退出 Graph",
-    "execute": "需要真实 dispatch 的 journey（F-04）用 launch --mode execute --seed 起本地替身模型；不耗真实额度"
+  {
+   "id": "F-12",
+   "title": "资源（能力）页",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「资源」",
+   "drive": [
+    "verification/verify-graph verify --journey F-12",
+    "verification/verify-graph verify --journey F-12 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-12/catalog.json",
+    "evidence/<run>/F-12/resources.png"
+   ],
+   "panels": [
+    "capabilities"
+   ],
+   "api": [
+    "/api/catalog",
+    "/api/extensions/status"
+   ],
+   "scenario": "scenarios/F-12.json",
+   "command": "verification/verify-graph verify --journey F-12",
+   "windowCommand": "verification/verify-graph verify --journey F-12 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "4 步 + 2 个 API 检查：`资源库窗口`；/api/catalog、/api/capabilities/config 200"
+  },
+  {
+   "id": "F-13",
+   "title": "装配页",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「装配」",
+   "drive": [
+    "verification/verify-graph verify --journey F-13",
+    "verification/verify-graph verify --journey F-13 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-13/catalog.json",
+    "evidence/<run>/F-13/assemblies.png"
+   ],
+   "panels": [
+    "assemblies"
+   ],
+   "api": [
+    "/api/catalog",
+    "/api/catalog/combinations"
+   ],
+   "scenario": "scenarios/F-13.json",
+   "command": "verification/verify-graph verify --journey F-13",
+   "windowCommand": "verification/verify-graph verify --journey F-13 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "4 步 + 1 个 API 检查：`能力装配窗口`；/api/catalog 200"
+  },
+  {
+   "id": "F-14",
+   "title": "设置页",
+   "priority": "P1",
+   "mode": "window+api",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "侧栏「设置」",
+   "drive": [
+    "verification/verify-graph verify --journey F-14",
+    "verification/verify-graph verify --journey F-14 --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-14/config.before.json",
+    "evidence/<run>/F-14/settings.png"
+   ],
+   "panels": [
+    "settings"
+   ],
+   "api": [
+    "/api/settings",
+    "/api/config",
+    "/api/startup",
+    "/api/limits"
+   ],
+   "scenario": "scenarios/F-14.json",
+   "command": "verification/verify-graph verify --journey F-14",
+   "windowCommand": "verification/verify-graph verify --journey F-14 --lane window",
+   "provenInJourney": true,
+   "coverage": "headless+window",
+   "measured": "5 步 + 3 个 API 检查：`标签页 运行设置` + `运行设置`；/api/config、/api/limits、/api/startup 200"
+  },
+  {
+   "id": "F-15",
+   "title": "托盘与系统通知",
+   "priority": "P2",
+   "mode": "window+api",
+   "surface": [
+    "window"
+   ],
+   "entry": "菜单栏 Graph 图标",
+   "drive": [
+    "verification/verify-graph verify --journey F-15-tray",
+    "verification/verify-graph verify --journey F-15-tray --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-15/tray.png",
+    "evidence/<run>/F-15/surface.json",
+    "evidence/<run>/F-15/notifications.json"
+   ],
+   "api": [
+    "/api/tasks"
+   ],
+   "scenario": "scenarios/F-15-tray.json",
+   "command": "verification/verify-graph verify --journey F-15-tray",
+   "measured": "6 步 + 1 个 API 检查：真实窗口进程的 menu-bar-extras 里出现 `打开 Graph` 与 `退出 Graph`（只读，绝不点这两个项）",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-15-tray --lane window",
+   "coverage": "surface"
+  },
+  {
+   "id": "F-16",
+   "title": "空态与错误态",
+   "priority": "P1",
+   "mode": "daemon+api+window",
+   "surface": [
+    "window",
+    "api"
+   ],
+   "entry": "任意页面（停 daemon / 去 cookie / 空数据）",
+   "drive": [
+    "verification/verify-graph verify --journey F-16-empty-and-error",
+    "verification/verify-graph verify --journey F-16-empty-and-error --lane window",
+    "verification/verify-graph evidence verify --run <run>"
+   ],
+   "evidence": [
+    "evidence/<run>/F-16/*.png",
+    "evidence/<run>/F-16/result.json",
+    "evidence/<run>/F-16/summary.json"
+   ],
+   "api": [
+    "/api/conversations",
+    "/api/fleet"
+   ],
+   "existingTests": [
+    "app/skeleton_pages_test.go",
+    "app/shell_view_test.go"
+   ],
+   "scenario": "scenarios/F-16-empty-and-error.json",
+   "command": "verification/verify-graph verify --journey F-16-empty-and-error",
+   "measured": "9 步 + 3 个 API 检查：空实例下编队/资源页仍渲染面板；/api/health、/api/startup、/api/fleet 200",
+   "provenInJourney": true,
+   "windowCommand": "verification/verify-graph verify --journey F-16-empty-and-error --lane window",
+   "coverage": "headless+window"
+  },
+  {
+   "id": "F-17",
+   "title": "验证驱动开发",
+   "entry": "会话中的验证草稿 → 确认草稿 → 任务图的验证证据",
+   "api": [
+    "/api/orchestration/work/{workId}/confirm",
+    "/api/tasks/{taskId}/graph/topology"
+   ],
+   "existingTests": [
+    "backend/internal/graph/server_work_verification_test.go",
+    "backend/internal/graph/server_graph_verification_test.go",
+    "app/work_verification_test.go"
+   ],
+   "drive": [
+    "go -C backend test ./internal/graph -run 'TestVerificationWorkStartsOnlyFromTheConfirmedRevision|TestImplementationRequiresTheExpectedFailureBeforeDispatch|TestGraphVerificationPublishesFailureAndPassForTheSameCheck' && go -C app test . -run 'TestDesktopConfirmsTheVerificationDraftItShows|TestGraphPageShowsVerificationEvidence'"
+   ],
+   "command": "go -C backend test ./internal/graph -run 'TestVerificationWorkStartsOnlyFromTheConfirmedRevision|TestImplementationRequiresTheExpectedFailureBeforeDispatch|TestGraphVerificationPublishesFailureAndPassForTheSameCheck' && go -C app test . -run 'TestDesktopConfirmsTheVerificationDraftItShows|TestGraphPageShowsVerificationEvidence'"
+  },
+  {
+   "id": "F-18",
+   "title": "RSI 激活与重载",
+   "entry": "全局主管工具 apply_rsi_change",
+   "api": [
+    "/api/app/rsi/status",
+    "/api/app/rsi/restart-ack"
+   ],
+   "existingTests": [
+    "backend/internal/graph/runtime_rsi_apply_activation_test.go",
+    "backend/internal/graph/runtime_rsi_app_install_test.go"
+   ],
+   "command": "go -C backend test ./internal/graph -count=1 -run 'TestRsiActivationOfAnExistingCommit|TestInstallVerdict'",
+   "drive": [
+    "go -C backend test ./internal/graph -count=1 -run 'TestRsiActivationOfAnExistingCommit|TestInstallVerdict'"
+   ]
   }
+ ],
+ "verifiedAt": "2026-11-17T15:48+08:00",
+ "lastVerifiedRun": {
+  "at": "2026-11-17T15:47:58+08:00",
+  "headless": {
+   "run": "a8290242",
+   "executeRun": "e353d253",
+   "passed": 23,
+   "total": 23,
+   "durationMs": 56000
+  },
+  "window": {
+   "run": "6473fb09",
+   "executeRun": "c0405509",
+   "passed": 23,
+   "total": 23,
+   "durationMs": 274000
+  },
+  "evidenceVerify": "104 + 6 files, problems: []（headless）；104 + 6（window）"
+ },
+ "verifyAllCommand": "cd verification && ./verify-graph verify --all",
+ "lanes": {
+  "headless": "真实 app 视图代码经 MyGo tester 渲染，覆盖布局与交互状态机；不需要窗口权限",
+  "window": "同一 journey 在真实 Graph 窗口里由 agent-desktop 按 role+name 点击/键入，并留 AX dump + PNG",
+  "surface": "窗口看不到的 shell surface（F-15 menu-bar-extras）；只读并点未命名根，绝不点 退出 Graph",
+  "execute": "需要真实 dispatch 的 journey（F-04）用 launch --mode execute --seed 起本地替身模型；不耗真实额度"
+ }
 }

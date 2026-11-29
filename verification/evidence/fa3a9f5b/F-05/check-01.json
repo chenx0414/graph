@@ -1,0 +1,42 @@
+{
+  "_graph": "graph:allow-large-file: raw daemon response kept as evidence; generated data, not source",
+  "body": [
+    {
+      "anchorTaskId": "b7fe1b79-aecb-48c8-b48f-c24e7e50a318",
+      "archivedAt": null,
+      "createdAt": 1795920662954,
+      "id": "996daa11-6cc7-4ada-8059-9370980c545a",
+      "openQuestions": 0,
+      "projectArchivedAt": null,
+      "projectId": null,
+      "role": "global",
+      "status": "chatting",
+      "suspendedQuestions": 0,
+      "taskCount": 0,
+      "title": "Main",
+      "updatedAt": 1795920662954
+    },
+    {
+      "anchorTaskId": "370e2043-ca90-41f6-8ce6-4863d513317d",
+      "archivedAt": null,
+      "createdAt": 1795920662954,
+      "id": "6d062ee3-c012-4f6b-a7f5-646752a51298",
+      "openQuestions": 0,
+      "projectArchivedAt": null,
+      "projectId": "verify",
+      "role": "project",
+      "status": "chatting",
+      "suspendedQuestions": 0,
+      "taskCount": 0,
+      "title": "verify",
+      "updatedAt": 1795920662954
+    }
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/api/conversations",
+    "expectStatus": 200,
+    "id": "check.no-extra-message"
+  },
+  "status": 200
+}

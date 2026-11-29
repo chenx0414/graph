@@ -1,0 +1,15 @@
+{
+  "commit": "640f76335880c4d9511c1550d514d6c281d81d57",
+  "endedAt": "2026-11-29T02:51:08Z",
+  "error": "",
+  "failed": 0,
+  "feature": "F-02",
+  "lane": "headless",
+  "ok": true,
+  "passed": 2,
+  "run": "56d16367",
+  "scenario": "controls-main-agent",
+  "skippedSteps": 5,
+  "startedAt": "2026-11-29T02:51:06Z",
+  "steps": 6
+}

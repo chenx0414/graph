@@ -1,0 +1,15 @@
+{
+  "commit": "640f76335880c4d9511c1550d514d6c281d81d57",
+  "endedAt": "2026-11-29T02:50:59Z",
+  "error": "",
+  "failed": 0,
+  "feature": "F-05",
+  "lane": "headless",
+  "ok": true,
+  "passed": 3,
+  "run": "27ed9aae",
+  "scenario": "controls-composer",
+  "skippedSteps": 0,
+  "startedAt": "2026-11-29T02:50:50Z",
+  "steps": 16
+}

@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-11-29T02:51:06Z",
+  "files": [
+    {
+      "bytes": 2,
+      "path": "assertions.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "bytes": 82765,
+      "path": "nav-fleet.png",
+      "sha256": "eb7019688641503fbb1db3c97138d8437a90821124c0ede5b7ae10d0beda6459"
+    },
+    {
+      "bytes": 68044,
+      "path": "nav-trajectory.png",
+      "sha256": "940769630244de120d12f5cb5a4f53a5e589d834c495bba9451ae665e6c867fa"
+    },
+    {
+      "bytes": 6168,
+      "path": "result.json",
+      "sha256": "8da248318423b1aa9e70385c9048fa3b66055a029803d8ec29f2ac15adab66f8"
+    }
+  ]
+}

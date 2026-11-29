@@ -1,0 +1,16 @@
+[
+  {
+    "id": "seed.conversation",
+    "ok": true,
+    "expected": "one project conversation whose assistant turn completed with tokens: 请用一句话说明你已就绪。",
+    "actual": "conversation=68981d4e-4bdb-491a-a15b-9c9400152c53 messages=2 turns=1 tokens=40/10 elapsed=153ms assistant=\"已就绪。这条回答来自验证用的替身模型，不消耗真实额度。\"",
+    "evidence": "/Users/macmini/workspace/13-Graph/verification/evidence/56d16367/F-02/seed.json"
+  },
+  {
+    "id": "controls-main-agent.health",
+    "ok": true,
+    "expected": "status 200; ok contains true",
+    "actual": "status 200",
+    "evidence": "/Users/macmini/workspace/13-Graph/verification/evidence/56d16367/F-02/check-01.json"
+  }
+]

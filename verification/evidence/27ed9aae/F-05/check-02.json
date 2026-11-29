@@ -1,0 +1,42 @@
+{
+  "_graph": "graph:allow-large-file: raw daemon response kept as evidence; generated data, not source",
+  "body": [
+    {
+      "anchorTaskId": "860cf394-e965-4513-9e47-19496d6d0104",
+      "archivedAt": null,
+      "createdAt": 1795920650603,
+      "id": "3368262c-a4c4-4207-a18d-3a8d72bfb3a4",
+      "openQuestions": 0,
+      "projectArchivedAt": null,
+      "projectId": null,
+      "role": "global",
+      "status": "chatting",
+      "suspendedQuestions": 0,
+      "taskCount": 0,
+      "title": "Main",
+      "updatedAt": 1795920650604
+    },
+    {
+      "anchorTaskId": "ccf09ba8-1123-44bd-8dd2-6df15d64d08c",
+      "archivedAt": null,
+      "createdAt": 1795920650604,
+      "id": "35e8eb6c-775b-467c-8c41-54e69d2b62c2",
+      "openQuestions": 0,
+      "projectArchivedAt": null,
+      "projectId": "verify",
+      "role": "project",
+      "status": "chatting",
+      "suspendedQuestions": 0,
+      "taskCount": 0,
+      "title": "verify",
+      "updatedAt": 1795920659092
+    }
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/api/conversations",
+    "expectStatus": 200,
+    "id": "controls-composer.conversations"
+  },
+  "status": 200
+}

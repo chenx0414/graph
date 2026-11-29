@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-11-29T02:51:13Z",
+  "files": [
+    {
+      "bytes": 973,
+      "path": "assertions.json",
+      "sha256": "e0e13f1bd2c7002eeab62886a10a625108a4804ddb354ebba775f85c8004ab86"
+    },
+    {
+      "bytes": 616,
+      "path": "check-01.json",
+      "sha256": "5bd43ca54b9c431d4dcb6d5feb2ea7a57d9de64ba5397e0126910d078b098d37"
+    },
+    {
+      "bytes": 320,
+      "path": "check-02.json",
+      "sha256": "fb6e57d777b3e19af0cca5c2aaef957821cecea433bd65f12a5072f218871e0f"
+    },
+    {
+      "bytes": 103258,
+      "path": "conversation.png",
+      "sha256": "91df86981d28d7c01bb2aa0c9c214f040761f204f38ccf83a19212a8b4381013"
+    },
+    {
+      "bytes": 2852,
+      "path": "result.json",
+      "sha256": "affd36fab3ce049dd6f31fb840ce9d9a1302df9ae776060ed0d6205576f6578e"
+    },
+    {
+      "bytes": 605,
+      "path": "seed.json",
+      "sha256": "577d14d680e8a9bba629a4c4760b133fb181e35e3f27568ce39ca5604492624a"
+    }
+  ]
+}
