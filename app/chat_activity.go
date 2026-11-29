@@ -221,9 +221,18 @@ func (c *chatState) toolRow(ctx *ui.Context, run transcriptRun) {
 	if active {
 		ctx.After(time.Second)
 	}
+	failed := 0
+	for _, message := range run.messages {
+		if message.Data.Error {
+			failed++
+		}
+	}
 	label := "用时 " + worked
 	if worked == "" {
 		label = strconv.Itoa(len(run.messages)) + " 次工具调用"
+	}
+	if failed > 0 {
+		label += " · " + strconv.Itoa(failed) + " 失败"
 	}
 	header := ui.Row(ctx).FillWidth().Height(th.Space(7)).Gap(th.Space(1.5)).AlignItems(ui.Center).
 		Label(label).Focusable()
@@ -233,7 +242,11 @@ func (c *chatState) toolRow(ctx *ui.Context, run transcriptRun) {
 	})
 	header.Children(func() {
 		ui.Icon(ctx, iconChevron).Size(gwtheme.IconXs, gwtheme.IconXs).TextColor(t.Muted)
-		kit.Text(ctx, label, t.Text.Xs).TextColor(t.Muted).SingleLine()
+		labelColor := t.Muted
+		if failed > 0 {
+			labelColor = t.Danger
+		}
+		kit.Text(ctx, label, t.Text.Xs).TextColor(labelColor).SingleLine()
 	})
 	kit.Separator(ctx, false)
 	if !expanded {

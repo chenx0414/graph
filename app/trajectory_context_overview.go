@@ -223,6 +223,20 @@ func (s *shellState) panelContextOverview(ctx *ui.Context) {
 				})
 			}
 		})
+		peak := data.Totals.Context.PeakTokens
+		if peak > used {
+			peakText := "峰值 " + formatTrajectoryCompactTokens(peak)
+			peakColor := t.Muted
+			if window > 0 {
+				percent := float64(peak) / float64(window) * 100
+				peakText = "峰值 " + strconv.FormatFloat(percent, 'f', 1, 64) + "% · " + formatTrajectoryCompactTokens(peak)
+				if percent >= 80 {
+					peakText += " · 接近上限"
+					peakColor = t.Attention
+				}
+			}
+			kit.Text(ctx, peakText, t.Text.Xs).TextColor(peakColor).SingleLine().Ellipsis("…")
+		}
 		s.contextOverviewBar(ctx, contextOverviewBarSegments(parts, used, window))
 		s.contextOverviewLegend(ctx, parts, used)
 	})

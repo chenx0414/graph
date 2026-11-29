@@ -220,3 +220,30 @@ func TestAGroupedCommandRowDoesNotRepeatItsArguments(t *testing.T) {
 		t.Fatalf("the arguments block stays out of a shell row, texts %q", tester.Texts())
 	}
 }
+
+func TestAFailedToolRowShowsTheFailureCountWhileFolded(t *testing.T) {
+	state := newChatState("http://127.0.0.1:1", "tok")
+	message := activityTool("bash", "bash: exit 1", "done")
+	message.Data.Error = true
+	message.Data.ErrorText = "exit status 1"
+	message.CreatedAt = 1_000_000
+	state.messages = []transcriptMessage{message}
+	tester := frames(newTester(state.view, 760, 620))
+	if !tester.HasText("1 次工具调用 · 1 失败") {
+		t.Fatalf("the folded row names the failed call, texts %q", tester.Texts())
+	}
+}
+
+func TestATimedToolRowShowsTheFailureCountWhileFolded(t *testing.T) {
+	state := newChatState("http://127.0.0.1:1", "tok")
+	first := activityTool("bash", "bash: echo hi", "done")
+	first.CreatedAt = 1_000_000
+	second := activityTool("bash", "bash: exit 1", "done")
+	second.Data.Error = true
+	second.CreatedAt = 1_181_000
+	state.messages = []transcriptMessage{first, second}
+	tester := frames(newTester(state.view, 760, 620))
+	if !tester.HasText("用时 3m 1s · 1 失败") {
+		t.Fatalf("the timed folded row names the failed call, texts %q", tester.Texts())
+	}
+}

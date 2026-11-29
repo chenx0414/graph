@@ -36,18 +36,19 @@ func textsJoined(tester *ui.Tester) string {
 	return strings.Join(tester.Texts(), "\n")
 }
 
-func TestContextOverviewShowsTheRealOccupancyAndCompositionOnly(t *testing.T) {
+func TestContextOverviewShowsTheRealOccupancyAndThePeak(t *testing.T) {
 	data := truthTrajectory(120_000, 900_000)
 	tester := contextTruthCard(data, "deepseek/deepseek-v4.1-flash")
 	texts := textsJoined(tester)
 	for _, wanted := range []string{"120.0k", "1.0M tokens", "12.0%", "上下文已用",
+		"峰值 90.0% · 900.0k", "接近上限",
 		"系统提示词", "≈4.0k", "工具定义", "≈8.0k", "用户消息", "≈500",
 		"注入内容", "≈1.5k", "助手消息", "≈40.0k", "工具结果", "≈6.0k"} {
 		if !tester.HasText(wanted) {
-			t.Fatalf("the card shows the real occupancy %q, texts %q", wanted, texts)
+			t.Fatalf("the card shows %q, texts %q", wanted, texts)
 		}
 	}
-	for _, predicted := range []string{"900.0k", "估算", "预留", "预测"} {
+	for _, predicted := range []string{"估算", "预留", "预测"} {
 		if tester.HasText(predicted) {
 			t.Fatalf("the card predicts %q instead of measuring, texts %q", predicted, texts)
 		}
@@ -86,22 +87,18 @@ func TestContextOverviewShowsAnEmptyStateWithoutRealOccupancy(t *testing.T) {
 	}
 }
 
-func TestContextOverviewStaysStableWhenOnlyThePeakChanges(t *testing.T) {
+func TestContextOverviewShowsThePeakWhenItChanges(t *testing.T) {
 	data := truthTrajectory(120_000, 120_000)
 	tester := contextTruthCard(data, "deepseek/deepseek-v4.1-flash")
-	before := textsJoined(tester)
 	data.Totals.Context.PeakTokens = 980_000
 	data.Composition.AssistantReply = 41_000
 	render(tester)
 	after := textsJoined(tester)
-	if strings.Contains(after, "980.0k") {
-		t.Fatalf("the card followed the peak, texts %q", after)
-	}
-	if before == after {
-		return
+	if !strings.Contains(after, "峰值 98.0% · 980.0k") {
+		t.Fatalf("the card follows the peak, texts %q", after)
 	}
 	if !strings.Contains(after, "≈41.0k") {
-		t.Fatalf("the card ignored the real composition change, before %q after %q", before, after)
+		t.Fatalf("the card ignored the real composition change, texts %q", after)
 	}
 }
 
