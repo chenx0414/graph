@@ -62,10 +62,15 @@ func (s *AbortSignal) AddEventListener(event string, fn func(), once bool) *abor
 		return nil
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.nextID++
 	listener := &abortListener{id: s.nextID, once: once, fn: fn}
+	if s.aborted {
+		s.mu.Unlock()
+		fn()
+		return listener
+	}
 	s.listeners = append(s.listeners, listener)
+	s.mu.Unlock()
 	return listener
 }
 
