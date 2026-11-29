@@ -244,11 +244,15 @@ type chatState struct {
 	agentTitle         string
 	agentStatus        string
 	status             string
-	problem            string
-	connection         string
-	loading            bool
-	pollAt             time.Time
-	polling            bool
+	// pending is a standing fact about work in flight that the console started
+	// (opening a new agent context). A successful read clears status, so a notice
+	// that has to stay on screen while the request runs lives here instead.
+	pending    string
+	problem    string
+	connection string
+	loading    bool
+	pollAt     time.Time
+	polling    bool
 	// answerClocks keeps the last stopwatch reading of an answer the window saw
 	// streaming, keyed by message ID, so a settled answer freezes instead of
 	// resetting.

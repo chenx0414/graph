@@ -35,13 +35,22 @@ func (c *chatState) setPaused(paused bool) {
 		}
 		c.paused = paused
 		if paused {
-			c.status = "已暂停：这一轮与队列都会停下，点「继续」接着跑"
+			c.status = pauseNoticeText
 		} else {
-			c.status = "已继续"
+			c.status = resumeNoticeText
 		}
 		c.frame()
 	})
 }
+
+// The words a paused conversation says. Both the notice strip and the status line
+// read them, so the confirmation cannot drift from the state it reports.
+const (
+	pauseNoticeText   = "已暂停：这一轮与队列都会停下，点「继续」接着跑"
+	resumeNoticeText  = "已继续"
+	newContextPending = "正在开启新的 Agent 上下文…"
+	newContextDone    = "已开启新的 Agent 上下文"
+)
 
 type projectListPayload struct {
 	Projects []struct {
@@ -206,13 +215,19 @@ func (c *chatState) newAgentContext() {
 	if c.active == "" {
 		return
 	}
+	// The request is what the notice strip reports while it runs; the status line
+	// keeps the result, which the next successful read clears on its own.
+	defer onUI(c.window, func() {
+		c.pending = ""
+		c.frame()
+	})
 	body := map[string]string{"requestId": requestID("new-context")}
 	if _, err := c.api.post("/api/conversations/"+c.active+"/new-context", body); err != nil {
 		c.status = "新开 Agent 上下文失败：" + err.Error()
 		c.frame()
 		return
 	}
-	c.status = "已开启新的 Agent 上下文"
+	c.status = newContextDone
 	c.frame()
 	if c.contextReset != nil {
 		c.contextReset()

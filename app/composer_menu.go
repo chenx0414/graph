@@ -252,7 +252,8 @@ func (c *chatState) composerSelect(item composerMenuItem) {
 		c.menuTrigger = nil
 		c.menuDismissed = ""
 		c.focusComposer = true
-		c.status = "正在开启新的 Agent 上下文…"
+		c.pending = newContextPending
+		c.status = newContextPending
 		c.frame()
 		go c.newAgentContext()
 		return

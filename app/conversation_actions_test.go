@@ -213,8 +213,11 @@ func TestPausedStateComesFromTheConversation(t *testing.T) {
 	for frame := 0; frame < 3; frame++ {
 		render(tester)
 	}
-	if !tester.HasText("继续") || tester.HasText("暂停") {
-		t.Fatalf("a paused conversation must offer 继续 only, texts %q", tester.Texts())
+	if _, hasResume := tester.Find("继续"); !hasResume {
+		t.Fatalf("a paused conversation must offer 继续, texts %q", tester.Texts())
+	}
+	if _, hasPause := tester.Find("暂停"); hasPause {
+		t.Fatalf("a paused conversation must not offer the pause button, texts %q", tester.Texts())
 	}
 }
 

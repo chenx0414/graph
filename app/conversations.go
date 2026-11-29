@@ -238,6 +238,7 @@ func (c *chatState) view(ctx *ui.Context) {
 	ui.Column(ctx).Fill().Children(func() {
 		c.transcript(ctx)
 		c.connectionStrip(ctx)
+		c.noticeStrip(ctx)
 		bottom := ui.Column(ctx).FillWidth()
 		bottom.Children(func() {
 			if _, last := c.list.Visible(); last >= 0 && !c.list.AtEnd() {
@@ -269,6 +270,60 @@ func (c *chatState) connectionStrip(ctx *ui.Context) {
 		Background(t.Card).Border(gwtheme.Hairline, t.Border).Children(func() {
 		kit.Text(ctx, c.connection, t.Text.Xs).TextColor(t.Muted).FillWidth().SingleLine().Ellipsis("…")
 	})
+}
+
+// noticeStrip is the standing state of the conversation, drawn in the chat column so the default
+// board shows it. A paused round used to be reported only through status, which every successful
+// read clears and only a board panel the default layout does not place ever painted, so pausing
+// looked like nothing happened. Resume lives here too: the composer button turns back into send as
+// soon as the draft has text, and a paused round must stay resumable then.
+type conversationNotice struct {
+	text   string
+	resume bool
+}
+
+func (c *chatState) notice() conversationNotice {
+	if c.paused {
+		return conversationNotice{text: pauseNoticeText, resume: true}
+	}
+	return conversationNotice{text: c.pending}
+}
+
+func (c *chatState) noticeStrip(ctx *ui.Context) {
+	notice := c.notice()
+	if notice.text == "" {
+		return
+	}
+	t, th := gwtheme.Of(ctx), ctx.Theme()
+	colors := noticeColors(t, c.paused)
+	ui.Row(ctx).FillWidth().AlignItems(ui.Center).Gap(th.Space(1.5)).
+		Padding(th.Space(0.75), th.Space(2)).Radius(t.Radius.Md).
+		Background(colors.background).Border(gwtheme.Hairline, colors.border).Children(func() {
+		ui.Icon(ctx, colors.icon).Size(gwtheme.IconSm, gwtheme.IconSm).TextColor(colors.foreground)
+		kit.Text(ctx, notice.text, t.Text.Xs).TextColor(colors.foreground).FillWidth().Grow(1).SingleLine().Ellipsis("…")
+		if notice.resume {
+			if kit.Button(ctx, "继续", kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSm}).Clicked() {
+				go c.setPaused(false)
+			}
+		}
+	})
+}
+
+// noticeColor is the palette one standing state paints with.
+type noticeColor struct {
+	background ui.Color
+	border     ui.Color
+	foreground ui.Color
+	icon       *ui.SVG
+}
+
+// noticeColors keeps a paused round loud and a request in flight quiet, so the strip never reads
+// as a failure the user caused.
+func noticeColors(t gwtheme.Tokens, paused bool) noticeColor {
+	if paused {
+		return noticeColor{background: t.WarningBg, border: t.WarningBorder, foreground: t.WarningText, icon: iconPause}
+	}
+	return noticeColor{background: t.Card, border: t.Border, foreground: t.Muted, icon: iconSpark}
 }
 
 func (c *chatState) transcript(ctx *ui.Context) {
