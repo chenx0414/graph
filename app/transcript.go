@@ -204,46 +204,49 @@ type chatState struct {
 	modelTelemetryHold int
 	openProviders      func()
 	contextReset       func()
-	oldestSeq          int64
-	listFirst          int
-	listLast           int
-	track              edgeScroll
-	boundaryMu         sync.RWMutex
-	runBoundaries      map[string]bool
-	jumpMessageID      string
-	historySettle      int
-	historyLoading     bool
-	noMoreHistory      bool
-	pagedHistory       bool
-	fingerprint        string
-	expanded           map[string]bool
-	window             *mygo.Window
-	api                apiClient
-	draft              string
-	caret              int
-	pendingCaret       int
-	menuTrigger        *composerTrigger
-	menuActive         int
-	menuDismissed      string
-	pathQuery          string
-	pathItems          []composerPathEntry
-	pathLoading        bool
-	skillItems         []composerSkillEntry
-	skillsLoading      bool
-	modelPicker        modelPickerState
-	providerOn         func(string) bool
-	projectID          string
-	projectRoot        string
-	attachments        []composerAttachment
-	clipboard          systemClipboard
-	pictures           pictureCache
-	pictureCount       int
-	focusComposer      bool
-	active             string
-	source             agentChatSource
-	agentTitle         string
-	agentStatus        string
-	status             string
+	// draftSend sends the first message of a conversation that does not exist
+	// yet: the shell creates the thread and hands the text to it.
+	draftSend      func(*chatState, string)
+	oldestSeq      int64
+	listFirst      int
+	listLast       int
+	track          edgeScroll
+	boundaryMu     sync.RWMutex
+	runBoundaries  map[string]bool
+	jumpMessageID  string
+	historySettle  int
+	historyLoading bool
+	noMoreHistory  bool
+	pagedHistory   bool
+	fingerprint    string
+	expanded       map[string]bool
+	window         *mygo.Window
+	api            apiClient
+	draft          string
+	caret          int
+	pendingCaret   int
+	menuTrigger    *composerTrigger
+	menuActive     int
+	menuDismissed  string
+	pathQuery      string
+	pathItems      []composerPathEntry
+	pathLoading    bool
+	skillItems     []composerSkillEntry
+	skillsLoading  bool
+	modelPicker    modelPickerState
+	providerOn     func(string) bool
+	projectID      string
+	projectRoot    string
+	attachments    []composerAttachment
+	clipboard      systemClipboard
+	pictures       pictureCache
+	pictureCount   int
+	focusComposer  bool
+	active         string
+	source         agentChatSource
+	agentTitle     string
+	agentStatus    string
+	status         string
 	// pending is a standing fact about work in flight that the console started
 	// (opening a new agent context). A successful read clears status, so a notice
 	// that has to stay on screen while the request runs lives here instead.

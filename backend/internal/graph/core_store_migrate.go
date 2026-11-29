@@ -222,6 +222,9 @@ func MigrateTaskSchema(db *sql.DB) {
 	if version < 66 {
 		migrateV66(db)
 	}
+	if version < 67 {
+		migrateV67(db)
+	}
 }
 
 func migrateV66(db *sql.DB) {
@@ -238,6 +241,42 @@ func migrateV66(db *sql.DB) {
          AND instr(o.spec, questions.id)>0)
      OR EXISTS(SELECT 1 FROM node_questions n WHERE n.question_id=questions.id AND n.state='answered'))`)
 	execSQL(db, "PRAGMA user_version=66;")
+}
+
+func migrateV67(db *sql.DB) {
+	execSQL(db, "DROP TABLE IF EXISTS conversations_next")
+	execSQL(db, "PRAGMA foreign_keys=off")
+	execSQL(db, `
+CREATE TABLE conversations_next(
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  workspace_project_id TEXT NOT NULL,
+  anchor_task_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  created_seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  binding_since_seq INTEGER NOT NULL DEFAULT 0,
+  archived_at INTEGER,
+  thinking_level TEXT NOT NULL DEFAULT 'off',
+  role TEXT NOT NULL DEFAULT 'legacy' CHECK(role IN ('legacy','global','project','history','child','chat'))
+);
+INSERT INTO conversations_next(id,project_id,workspace_project_id,anchor_task_id,title,created_seq,created_at,binding_since_seq,archived_at,thinking_level,role)
+  SELECT id,project_id,workspace_project_id,anchor_task_id,title,created_seq,created_at,binding_since_seq,archived_at,thinking_level,role FROM conversations;
+DROP TABLE conversations;
+ALTER TABLE conversations_next RENAME TO conversations;
+CREATE INDEX conversations_archived ON conversations(archived_at);
+CREATE UNIQUE INDEX conversations_one_global ON conversations(role) WHERE role='global';
+CREATE UNIQUE INDEX conversations_one_project ON conversations(project_id) WHERE role='project';
+CREATE TRIGGER conversations_role_insert BEFORE INSERT ON conversations
+WHEN (NEW.role='global' AND NEW.project_id IS NOT NULL)
+  OR (NEW.role='project' AND NEW.project_id IS NULL)
+BEGIN SELECT RAISE(ABORT,'Invalid supervisor project binding'); END;
+CREATE TRIGGER conversations_role_update BEFORE UPDATE OF role,project_id ON conversations
+WHEN (NEW.role='global' AND NEW.project_id IS NOT NULL)
+  OR (NEW.role='project' AND NEW.project_id IS NULL)
+BEGIN SELECT RAISE(ABORT,'Invalid supervisor project binding'); END;
+PRAGMA user_version=67;`)
+	execSQL(db, "PRAGMA foreign_keys=on")
 }
 
 func migrateV62(db *sql.DB) {

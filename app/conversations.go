@@ -142,9 +142,19 @@ func (c *chatState) send() {
 
 func (c *chatState) sendText(text string) {
 	text = stripSpace(text)
+	if text == "" {
+		return
+	}
+	// A draft has no conversation behind it yet: the first message creates one,
+	// and the shell owns that create.
+	if c.draftSend != nil {
+		send := c.draftSend
+		go send(c, text)
+		return
+	}
 	// The source is set when the chat is installed and does not change under a
 	// send, so reading the pair here is safe; the fields cleared below are not.
-	if text == "" || c.active == "" || c.source == nil {
+	if c.active == "" || c.source == nil {
 		return
 	}
 	source := c.source
@@ -201,6 +211,37 @@ func (c *chatState) refresh() {
 
 func (c *chatState) open(id string) {
 	c.openSource(newConversationChatSource(c.api, id))
+}
+
+// openDraft opens the empty composer of a thread that does not exist yet. It has
+// no source on purpose: every read path would ask the daemon about an ID it has
+// never heard of, and the only thing that exists here is what the reader types.
+func (c *chatState) openDraft(id string) {
+	c.active = id
+	c.source = nil
+	c.messages = nil
+	c.fingerprint = ""
+	c.loading = false
+	c.status = ""
+	c.problem = ""
+	c.connection = ""
+	c.questions = nil
+	c.artifacts = nil
+	c.tasks = nil
+	c.paused = false
+}
+
+// refreshAfterCreate reads the conversation the draft became. The create already
+// carried the first message, so this is a plain load of the new thread.
+func (c *chatState) refreshAfterCreate() {
+	if c.source == nil && c.active != "" {
+		c.source = newConversationChatSource(c.api, c.active)
+	}
+	if c.source == nil {
+		return
+	}
+	_, _ = c.source.Refresh(c)
+	onUI(c.window, func() { c.frame() })
 }
 
 func (c *chatState) openSource(source agentChatSource) {

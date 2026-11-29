@@ -79,6 +79,9 @@ func (conversations *TaskRuntimeConversations) Create(input TaskRuntimeConversat
 		}
 		runtime.store.CreateConversationTask(taskId, workspaceProjectId, title, string(PhaseChatting), sequence, conversationId)
 		runtime.store.CreateConversation(conversationId, projectId, workspaceProjectId, taskId, title, sequence, NowMillis())
+		if projectId == nil {
+			runtime.store.AssignConversationRole(conversationId, ConversationChat)
+		}
 		if runtime.master != nil && runtime.masterModel() != nil {
 			runtime.createMasterNode(taskId)
 			requestedModel := ""

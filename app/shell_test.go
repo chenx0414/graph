@@ -133,8 +133,8 @@ func TestShellReportsAnEmptyConversationList(t *testing.T) {
 
 	state := newShellState(server.URL, "")
 	state.load()
-	if state.status != "还没有项目会话。" {
-		t.Fatalf("status %q", state.status)
+	if state.status != emptySidebarStatus {
+		t.Fatalf("status %q, want %q", state.status, emptySidebarStatus)
 	}
 }
 

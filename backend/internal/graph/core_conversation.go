@@ -8,6 +8,7 @@ const (
 	ConversationHistory ConversationRole = "history"
 	ConversationLegacy  ConversationRole = "legacy"
 	ConversationChild   ConversationRole = "child"
+	ConversationChat    ConversationRole = "chat"
 )
 
 type ConversationRow struct {

@@ -43,6 +43,9 @@ type shellState struct {
 	contextTab        int
 	boardNet          netPanelState
 	conversations     []conversationSummary
+	// draftConversation marks the sidebar entry that opened an empty composer:
+	// no conversation exists for it until the first message is sent.
+	draftConversation bool
 	rowsVersion       string
 	supervisorID      string
 	broken            bool
@@ -59,6 +62,17 @@ type shellState struct {
 	stateDir          string
 	archiveConfirm    *archiveConfirmState
 }
+
+// The words the sidebar uses for the entry that starts a conversation without a
+// project. /new keeps its own meaning (clear this conversation's agent context),
+// so the two are named differently on purpose.
+const (
+	newConversationLabel = "新对话"
+	// emptySidebarStatus is what the sidebar says when nothing is listed yet. It
+	// names the new-conversation entry, because that is the way out of an empty
+	// sidebar and it does not need a project.
+	emptySidebarStatus = "还没有项目会话，点「新对话」开始。"
+)
 
 func newShellState(address, token string) *shellState {
 	state := &shellState{
@@ -151,13 +165,16 @@ func (s *shellState) applyRows(list []conversationSummary) bool {
 			if s.supervisorID == "" {
 				s.supervisorID = conversation.ID
 			}
-		case "project":
+		case "project", "chat":
+			// A chat is a conversation the user started without a project. It is
+			// not a project thread (no project to open, archive or reload), but it
+			// is a thread the user can switch to, so the sidebar lists it.
 			s.conversations = append(s.conversations, conversation)
 		}
 	}
 	s.broken = false
 	if len(s.conversations) == 0 {
-		s.status = "还没有项目会话。"
+		s.status = emptySidebarStatus
 		return true
 	}
 	s.status = ""
