@@ -141,9 +141,8 @@ func TestHostCommandKillsTheProcessGroupOnAbort(t *testing.T) {
 	signal := NewAbortSignal()
 	aborted := make(chan struct{})
 	go func() {
-		if existedWithin(t, pidPath, 5*time.Second) {
-			signal.Abort()
-		}
+		existedWithin(t, pidPath, 5*time.Second)
+		signal.Abort()
 		close(aborted)
 	}()
 	result := RunHostCommand(HostCommandInput{
