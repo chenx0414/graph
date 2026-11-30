@@ -9,8 +9,6 @@ import (
 	"net/http/httptrace"
 	"strings"
 	"time"
-
-	"context"
 )
 
 const providerRejectionBodyLimit = 2_000
@@ -179,7 +177,7 @@ func (stream *controlledStream) run() {
 }
 
 func (stream *controlledStream) attempt(request *http.Request, reservation float64, remaining int) error {
-	ctx, cancelRequest := context.WithCancel(request.Context())
+	ctx, cancelRequest := providerRequestContext(request.Context())
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: stream.onRequestWritten})
 	stream.cancelRequest = cancelRequest
 	request = request.WithContext(ctx)

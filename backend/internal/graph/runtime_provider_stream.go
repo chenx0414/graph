@@ -1,14 +1,31 @@
 package graph
 
 import (
+	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 	"time"
-
-	"bufio"
 )
+
+func providerRequestTimeout() time.Duration {
+	const fallback = 10 * time.Minute
+	raw := strings.TrimSpace(os.Getenv("GRAPH_PROVIDER_REQUEST_TIMEOUT"))
+	if raw == "" {
+		return fallback
+	}
+	parsed, err := time.ParseDuration(raw)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+	return parsed
+}
+
+func providerRequestContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(parent, providerRequestTimeout())
+}
 
 func providerStreamIdleTimeout() time.Duration {
 	const fallback = 5 * time.Minute
