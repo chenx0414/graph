@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-const SCHEMA_VERSION = 67
+const SCHEMA_VERSION = 68
 
 const SchemaVersion = SCHEMA_VERSION
 

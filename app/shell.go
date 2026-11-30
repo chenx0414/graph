@@ -22,6 +22,7 @@ type shellState struct {
 	chats             map[string]*chatState
 	chatOrder         []string
 	settings          *settingsState
+	journal           *journalState
 	usage             *usageState
 	resources         *resourceState
 	assemblies        *assemblyState

@@ -4,9 +4,21 @@ import (
 	"testing"
 )
 
+// The rail used to hold exactly six modules. The Agent Journal is the seventh and
+// the count is what this guards: a module that grows a rail entry has to say so
+// here rather than appear by accident.
 func TestTheRailNoLongerOffersHistoryOrConversationPages(t *testing.T) {
-	if len(railItems) != 6 {
-		t.Fatalf("the rail keeps six module entries, got %d", len(railItems))
+	if len(railItems) != 7 {
+		t.Fatalf("the rail keeps seven module entries, got %d", len(railItems))
+	}
+	journal := false
+	for _, item := range railItems {
+		if item.kind == journalPageID {
+			journal = true
+		}
+	}
+	if !journal {
+		t.Fatalf("the rail offers the journal, items %+v", railItems)
 	}
 	providers := false
 	assemblies := false

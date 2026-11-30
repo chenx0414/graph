@@ -225,6 +225,14 @@ func MigrateTaskSchema(db *sql.DB) {
 	if version < 67 {
 		migrateV67(db)
 	}
+	if version < 68 {
+		migrateV68(db)
+	}
+}
+
+func migrateV68(db *sql.DB) {
+	execSQL(db, "CREATE INDEX IF NOT EXISTS events_type_cursor ON events(type, cursor DESC)")
+	execSQL(db, "PRAGMA user_version=68;")
 }
 
 func migrateV66(db *sql.DB) {

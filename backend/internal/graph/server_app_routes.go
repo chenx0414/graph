@@ -48,6 +48,7 @@ func (app *GraphApp) registerRoutes(mux *http.ServeMux) {
 	if app.options.ConfigTest != nil {
 		mux.HandleFunc("POST /api/config/test", app.serveConfigTest)
 	}
+	mux.HandleFunc("GET /api/journal", app.serveJournal)
 	mux.HandleFunc("GET /api/settings", app.serveSettings)
 	mux.HandleFunc("GET /api/capabilities/config", app.serveCapabilityConfig)
 	mux.HandleFunc("GET /api/tasks", app.serveTasks)

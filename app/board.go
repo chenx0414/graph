@@ -22,6 +22,7 @@ var railItems = []railItem{
 	{"capabilities", "资源", iconShare},
 	{"assemblies", "装配", iconLayers},
 	{"settings", "设置", iconGear},
+	{"journal", journalPageTitle, iconClock},
 }
 
 const (

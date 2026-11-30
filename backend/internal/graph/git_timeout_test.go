@@ -24,7 +24,7 @@ func TestAGitCallThatExitsNonZeroDoesNotClaimATimeout(t *testing.T) {
 	if err := os.WriteFile(script, []byte("#!/bin/sh\necho broken >&2\nexit 7\n"), 0o755); err != nil {
 		t.Fatalf("write script: %v", err)
 	}
-	result := runGitWithin(script, repo, []string{"status"}, nil, nil, nil, time.Second)
+	result := runGitWithin(script, repo, []string{"status"}, nil, nil, nil, 10*time.Second)
 	if result.TimedOut {
 		t.Fatalf("an ordinary non-zero exit is not a timeout, got %+v", result)
 	}

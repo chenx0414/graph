@@ -120,8 +120,9 @@ func runGitWithin(binary, cwd string, args []string, input *string, identity *Gi
 		code = cmd.ProcessState.ExitCode()
 	}
 	if code < 0 {
+		killed := cmd.ProcessState != nil && cmd.ProcessState.ExitCode() < 0
 		return gitRun{Code: 1, Stdout: "", Stderr: strings.TrimSpace(stderr.String()),
-			TimedOut: ctx.Err() == context.DeadlineExceeded || cmd.ProcessState != nil}
+			TimedOut: killed || ctx.Err() == context.DeadlineExceeded}
 	}
 	return gitRun{Code: code, Stdout: stdout.String(), Stderr: strings.TrimSpace(stderr.String())}
 }

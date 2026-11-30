@@ -148,6 +148,8 @@ func boardPanelTitle(kind string) string {
 		return "能力装配"
 	case "settings":
 		return "运行设置"
+	case "journal":
+		return journalPageTitle
 	case "artifacts":
 		return "共享产物"
 	case "models":
@@ -340,6 +342,8 @@ func (s *shellState) ensureBoardPageData() {
 		s.ensureAssemblies()
 	case "settings":
 		s.ensureSettings()
+	case "journal":
+		s.ensureJournal()
 	case "models":
 		if active := s.active(); active != nil {
 			go active.loadModels()
