@@ -131,7 +131,11 @@ func TestCreatingAProjectInAnExistingRepository(t *testing.T) {
 	if result := Git(root, []string{"commit", "-m", "existing history"}, nil, nil); result.Code != 0 {
 		t.Fatalf("commit: %s", result.Stderr)
 	}
-	before := kernelString(kernelRow(fixture.store.Db, "SELECT 1 AS x")["x"])
+	headBefore := RevParse(root, "HEAD")
+	if headBefore == nil {
+		t.Fatal("the fixture repository has a commit")
+	}
+	commitsBefore := Git(root, []string{"rev-list", "--count", "HEAD"}, nil, nil).Stdout
 
 	recorder := fixture.createProject(t, map[string]any{
 		"root": root, "name": "existing-repo", "requestId": "create-2",
@@ -139,13 +143,16 @@ func TestCreatingAProjectInAnExistingRepository(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects -> %d %s", recorder.Code, recorder.Body.String())
 	}
-	if head := RevParse(root, "HEAD"); head == nil || *head != *RevParse(root, "HEAD") {
-		t.Fatal("the existing repository keeps its history")
+	headAfter := RevParse(root, "HEAD")
+	if headAfter == nil || *headAfter != *headBefore {
+		t.Fatalf("the existing history is kept, HEAD %v became %v", headBefore, headAfter)
+	}
+	if commitsAfter := Git(root, []string{"rev-list", "--count", "HEAD"}, nil, nil).Stdout; commitsAfter != commitsBefore {
+		t.Fatalf("no baseline commit is added, %s commits became %s", commitsBefore, commitsAfter)
 	}
 	if subject := Git(root, []string{"log", "-1", "--format=%s"}, nil, nil).Stdout; subject != "existing history" {
-		t.Fatalf("the baseline is not rewritten, head commit is %q", subject)
+		t.Fatalf("the head commit is untouched, got %q", subject)
 	}
-	_ = before
 }
 
 func TestCreatingAProjectRefusesAnAlreadyRegisteredRoot(t *testing.T) {
@@ -236,4 +243,35 @@ func configFromProjects(document any) GraphConfig {
 		}
 	}
 	return GraphConfig{Projects: projects}
+}
+
+func TestCreatingTheSameProjectTwiceReplaysTheReceipt(t *testing.T) {
+	fixture := seedProjectCreateFixture(t)
+	root := filepath.Join(t.TempDir(), "replayed")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	body := map[string]any{"root": root, "name": "replayed", "requestId": "create-replay"}
+	first := fixture.createProject(t, body)
+	if first.Code != http.StatusOK {
+		t.Fatalf("the first create succeeds, got %d %s", first.Code, first.Body.String())
+	}
+	second := fixture.createProject(t, body)
+	if second.Code != http.StatusOK {
+		t.Fatalf("the replay answers with the same receipt, got %d %s", second.Code, second.Body.String())
+	}
+	var firstReceipt, secondReceipt map[string]any
+	if err := json.Unmarshal(first.Body.Bytes(), &firstReceipt); err != nil {
+		t.Fatalf("decode first: %v", err)
+	}
+	if err := json.Unmarshal(second.Body.Bytes(), &secondReceipt); err != nil {
+		t.Fatalf("decode replay: %v", err)
+	}
+	if CanonicalJSON(firstReceipt) != CanonicalJSON(secondReceipt) {
+		t.Fatalf("the replay is the stored receipt, got %v want %v", secondReceipt, firstReceipt)
+	}
+	threads := kernelRows(fixture.store.Db, "SELECT id FROM conversations WHERE project_id='replayed'")
+	if len(threads) != 1 {
+		t.Fatalf("a replay opens one thread, got %d", len(threads))
+	}
 }
