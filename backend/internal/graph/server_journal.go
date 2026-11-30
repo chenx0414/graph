@@ -92,6 +92,7 @@ func (runtime *TaskRuntime) Journal(projectID, kind string) journalView {
 	sort.Slice(rows, func(left, right int) bool {
 		return kernelInt(rows[left]["cursor"]) > kernelInt(rows[right]["cursor"])
 	})
+	seenOperations := map[string]bool{}
 	for _, row := range rows {
 		entryKind := journalEntryKinds[kernelString(row["type"])]
 		if entryKind == "" {
@@ -104,6 +105,12 @@ func (runtime *TaskRuntime) Journal(projectID, kind string) journalView {
 		if projectID != "" && projectIDValue != projectID {
 			continue
 		}
+		if operationID := journalOperationID(entryKind, kernelString(row["data"])); operationID != "" {
+			if seenOperations[operationID] {
+				continue
+			}
+			seenOperations[operationID] = true
+		}
 		if len(view.Entries) >= journalEntryLimit {
 			view.Truncated = true
 			break
@@ -114,7 +121,7 @@ func (runtime *TaskRuntime) Journal(projectID, kind string) journalView {
 			Type:              kernelString(row["type"]),
 			At:                int64(kernelInt(row["timestamp"])),
 			ProjectID:         projectIDValue,
-			ProjectName:       projectIDValue,
+			ProjectName:       journalProjectName(projectIDValue, kernelString(row["conversationTitle"])),
 			Conversation:      kernelString(row["conversationId"]),
 			ConversationTitle: kernelString(row["conversationTitle"]),
 			TaskID:            kernelString(row["taskId"]),
@@ -141,25 +148,53 @@ func journalSummary(eventType, data string) string {
 	}
 	switch eventType {
 	case "problem.parked", "question.opened":
-		return journalTrim(text("summary", "kind", "requestType"))
+		if line := journalTrim(text("summary", "kind", "requestType")); line != "" {
+			return line
+		}
+		return eventType
 	case "operation.dispatched", "operation.intent", "operation.abandoned", "operation.not_sent",
 		"operation.recovery_bypassed", "operation.result":
-		if reason := journalTrim(text("reason", "outcome")); reason != "" {
-			return "operation " + journalTrim(text("operationId")) + " · " + reason
+		operationID := journalTrim(text("operationId"))
+		if operationID == "" {
+			operationID = eventType
 		}
-		return "operation " + journalTrim(text("operationId"))
+		if reason := journalTrim(text("reason", "outcome")); reason != "" {
+			return "operation " + operationID + " · " + reason
+		}
+		return "operation " + operationID
 	case "rsi.change":
-		return journalTrim(text("title"))
+		if title := journalTrim(text("title")); title != "" {
+			return title
+		}
+		return eventType
 	case "conversation.created", "conversation.archived":
-		return journalTrim(text("title"))
+		if title := journalTrim(text("title")); title != "" {
+			return title
+		}
+		return eventType
 	case "graph.tool.settled":
-		return journalTrim(text("nodeId"))
+		if node := journalTrim(text("nodeId")); node != "" {
+			return "工具调用 · " + node
+		}
+		return eventType
 	default:
 		if line := journalTrim(text("summary", "reason", "title", "nodeId", "operationId")); line != "" {
 			return line
 		}
 		return eventType
 	}
+}
+
+func journalOperationID(kind, data string) string {
+	if kind != "operation" {
+		return ""
+	}
+	payload := map[string]any{}
+	if err := json.Unmarshal([]byte(data), &payload); err != nil {
+		return ""
+	}
+	operationID, _ := payload["operationId"].(string)
+	return strings.TrimSpace(operationID)
 }
 
 func journalNodeOf(data string) string {
@@ -183,11 +218,24 @@ func journalTrim(text string) string {
 
 func journalProjects(db sqlDB) []journalProject {
 	projects := []journalProject{}
-	for _, row := range kernelRows(db, "SELECT id FROM projects WHERE id NOT LIKE 'child:%' AND id NOT LIKE 'conversation:%' ORDER BY id") {
+	for _, row := range kernelRows(db, "SELECT id FROM projects WHERE id NOT LIKE 'child:%' ORDER BY id") {
 		id := kernelString(row["id"])
 		projects = append(projects, journalProject{ID: id, Name: id})
 	}
 	return projects
+}
+
+func journalProjectName(projectID, conversationTitle string) string {
+	if strings.HasPrefix(projectID, "conversation:") {
+		if title := strings.TrimSpace(conversationTitle); title != "" {
+			return title
+		}
+		return "新对话"
+	}
+	if strings.TrimSpace(projectID) == "" {
+		return "主控"
+	}
+	return projectID
 }
 
 func journalInt(value any) int {

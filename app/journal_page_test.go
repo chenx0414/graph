@@ -17,6 +17,9 @@ type journalAPI struct {
 	queries []string
 	entries []map[string]any
 	active  int
+	// gate holds a journal request open so a test can read the screen while the
+	// filter is still in flight. Nil means answer immediately.
+	gate chan struct{}
 }
 
 func newJournalAPI() *journalAPI {
@@ -43,7 +46,11 @@ func (a *journalAPI) server(t *testing.T) *httptest.Server {
 			a.mu.Lock()
 			a.queries = append(a.queries, r.URL.RawQuery)
 			entries, active := a.entries, a.active
+			gate := a.gate
 			a.mu.Unlock()
+			if gate != nil {
+				<-gate
+			}
 			payload, _ := json.Marshal(map[string]any{
 				"entries": entries, "activeOperations": active,
 				"projects": []map[string]any{
@@ -150,5 +157,57 @@ func TestTheJournalPageOffersNoWriteAction(t *testing.T) {
 				t.Fatalf("the journal offers %q, which is a write", item)
 			}
 		}
+	}
+}
+
+// Switching a filter asks the daemon again, and the answer takes a moment. The
+// page must say it is working: a blank panel reads as "there is nothing", which
+// is a different and wrong answer.
+func TestTheJournalShowsLoadingWhileAFilterIsInFlight(t *testing.T) {
+	api := newJournalAPI()
+	api.gate = make(chan struct{})
+	var once sync.Once
+	release := func() { once.Do(func() { close(api.gate) }) }
+	t.Cleanup(release)
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	state.openModule(journalPageID)
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("只看 " + journalKindLabel("problem")); err != nil {
+		t.Fatalf("click the problem filter: %v", err)
+	}
+	tester = frames(tester)
+	if !tester.HasText("正在读取") {
+		release()
+		t.Fatalf("an in-flight filter says it is loading, texts %q", tester.Texts())
+	}
+	release()
+	frames(tester)
+}
+
+// A filter that legitimately has no rows must say so with the filter named, so a
+// reader can tell "nothing matched" from "the page broke".
+func TestTheJournalNamesTheEmptyFilter(t *testing.T) {
+	api := newJournalAPI()
+	api.entries = []map[string]any{}
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	state.openModule(journalPageID)
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("只看 " + journalKindLabel("problem")); err != nil {
+		t.Fatalf("click the problem filter: %v", err)
+	}
+	tester = frames(tester)
+	found := ""
+	for _, text := range tester.Texts() {
+		if strings.Contains(text, "还没有记录") {
+			found = text
+		}
+	}
+	if found == "" {
+		t.Fatalf("an empty filter says so, texts %q", tester.Texts())
+	}
+	if !strings.Contains(found, "问题") {
+		t.Fatalf("the empty state names the filter that matched nothing, got %q", found)
 	}
 }

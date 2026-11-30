@@ -173,6 +173,7 @@ func (s *shellState) panelJournal(ctx *ui.Context) {
 			return
 		}
 		if !state.loaded {
+			kit.Text(ctx, "正在读取…", t.Text.Sm).TextColor(t.Muted)
 			kit.SkeletonLine(ctx, 28, th.Space(1.75))
 			return
 		}
@@ -231,7 +232,7 @@ func (s *shellState) journalFilters(ctx *ui.Context, t gwtheme.Tokens, state *jo
 
 func (s *shellState) journalEmpty(ctx *ui.Context, t gwtheme.Tokens, state *journalState) {
 	if state.kind != "" || state.project != "" {
-		s.boardNote(ctx, "这个筛选下还没有记录。")
+		s.boardNote(ctx, "这个筛选下还没有记录："+journalKindLabel(state.kind)+"。")
 		return
 	}
 	s.boardNote(ctx, "还没有记录：这里只显示仓库里真实发生过的事件。")

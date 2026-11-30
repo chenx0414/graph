@@ -133,3 +133,71 @@ func (fixture *fleetFixture) journal(t *testing.T, query string) journalView {
 	}
 	return view
 }
+
+// A project column that prints "conversation:<uuid>" tells the reader nothing:
+// the id is an internal key, and the same row already knows the conversation's
+// title. The name has to be readable for chat threads exactly as it is for
+// project threads.
+func TestTheJournalNamesConversationProjects(t *testing.T) {
+	fixture := seedFleetFixture(t)
+	fixture.exec(t, `INSERT INTO projects(id,root,grants) VALUES('conversation:c-chat','/tmp/c-chat','[]')`)
+	fixture.exec(t, `INSERT INTO tasks(id,project_id,request,created_seq,phase,conversation_id) VALUES('t-journal-chat','conversation:c-chat','chat',50,'chatting','c-chat')`)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-journal-chat','operation.dispatched','{"operationId":"op-chat"}',9500)`)
+	view := fixture.journal(t, "")
+	seen := false
+	for _, entry := range view.Entries {
+		if entry.Type != "operation.dispatched" || entry.TaskID != "t-journal-chat" {
+			continue
+		}
+		seen = true
+		if strings.HasPrefix(entry.ProjectName, "conversation:") {
+			t.Fatalf("the project column prints an internal id: %q", entry.ProjectName)
+		}
+		if entry.ProjectName == "" {
+			t.Fatal("the project column names something")
+		}
+	}
+	if !seen {
+		t.Fatal("the chat thread's event is listed")
+	}
+}
+
+// One operation produces a dispatch and a result. Those are two facts about one
+// thing, and a timeline that prints both twice reads as two operations: the page
+// then reports more activity than happened.
+func TestTheJournalCollapsesOneOperationToOneRow(t *testing.T) {
+	fixture := seedFleetFixture(t)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-proj','operation.dispatched','{"operationId":"op-merge"}',9600)`)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-proj','operation.result','{"operationId":"op-merge","result":{"outcome":"completed"}}',9700)`)
+	view := fixture.journal(t, "")
+	count := 0
+	for _, entry := range view.Entries {
+		if strings.Contains(entry.Summary, "op-merge") {
+			count++
+			if entry.Type != "operation.result" {
+				t.Fatalf("the surviving row keeps the latest state, got %q", entry.Type)
+			}
+			if entry.At != 9700 {
+				t.Fatalf("the surviving row is the latest one, got %d", entry.At)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("one operation is one row, got %d", count)
+	}
+}
+
+// An entry with nothing readable in its payload must still say what it was. A
+// blank line costs the reader a row and tells them nothing.
+func TestTheJournalNeverLeavesASummaryBlank(t *testing.T) {
+	fixture := seedFleetFixture(t)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-proj','operation.dispatched','{}',9800)`)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-proj','rsi.change','{}',9810)`)
+	fixture.exec(t, `INSERT INTO events(task_id,type,data,timestamp) VALUES('t-proj','conversation.created','{}',9820)`)
+	view := fixture.journal(t, "")
+	for _, entry := range view.Entries {
+		if strings.TrimSpace(entry.Summary) == "" {
+			t.Fatalf("a %q entry has no summary: %+v", entry.Type, entry)
+		}
+	}
+}
