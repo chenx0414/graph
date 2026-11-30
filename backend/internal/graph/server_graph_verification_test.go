@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGraphVerificationPublishesFailureAndPassForTheSameCheck(t *testing.T) {
@@ -128,6 +129,17 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		}
 		return view.Verification[0]
 	}
+	readUntil := func(want func(verificationEvidenceView) bool) verificationEvidenceView {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			evidence := read()
+			if want(evidence) || time.Now().After(deadline) {
+				return evidence
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 
 	implementationInput := func() {
 		node, port := "implement", "job"
@@ -171,7 +183,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		redCommit = commit("Define the check")
 		redID = run(redCommit)
 		if baseline == "expected" || staged {
-			evidence := read()
+			evidence := readUntil(func(view verificationEvidenceView) bool { return view.Baseline != nil })
 			if evidence.Baseline == nil || evidence.Baseline.Id != redID || evidence.Baseline.Commit != redCommit {
 				logVerificationAttempts(t, kernel, graphID, repo)
 				t.Fatalf("baseline receipt = %+v, want operation %s at %s", evidence.Baseline, redID, redCommit)
@@ -211,7 +223,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 	if baseline == "delivered" {
 		store.SetTaskTargetSha(graphID, greenCommit)
 	}
-	evidence := read()
+	evidence := readUntil(func(view verificationEvidenceView) bool { return view.Status == expected })
 	if evidence.Status != expected {
 		logVerificationAttempts(t, kernel, graphID, repo)
 		t.Fatalf("verification status = %q, want %q (%s)", evidence.Status, expected, evidence.Reason)
