@@ -1,0 +1,15 @@
+{
+  "commit": "0cb0e65fa181f3a0f0312fbe1bdbd01e4f81e3c4",
+  "endedAt": "2026-11-30T06:52:40Z",
+  "error": "",
+  "failed": 0,
+  "feature": "ctl-settings",
+  "lane": "headless",
+  "ok": true,
+  "passed": 2,
+  "run": "de68d4d1",
+  "scenario": "ctl-settings",
+  "skippedSteps": 0,
+  "startedAt": "2026-11-30T06:52:38Z",
+  "steps": 11
+}

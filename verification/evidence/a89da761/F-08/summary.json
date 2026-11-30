@@ -1,0 +1,15 @@
+{
+  "commit": "0cb0e65fa181f3a0f0312fbe1bdbd01e4f81e3c4",
+  "endedAt": "2026-11-30T06:51:11Z",
+  "error": "",
+  "failed": 0,
+  "feature": "F-08",
+  "lane": "headless",
+  "ok": true,
+  "passed": 1,
+  "run": "a89da761",
+  "scenario": "F-08",
+  "skippedSteps": 0,
+  "startedAt": "2026-11-30T06:51:09Z",
+  "steps": 6
+}

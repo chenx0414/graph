@@ -1,0 +1,30 @@
+{
+  "createdAt": "2026-11-30T06:51:08Z",
+  "files": [
+    {
+      "bytes": 215,
+      "path": "assertions.json",
+      "sha256": "ab9b7da571da862dd7a834169eb6a1896144f050d9be1aed550ce00701bc53ad"
+    },
+    {
+      "bytes": 62439,
+      "path": "board-default-tab.png",
+      "sha256": "0c97151230a3f1172b7e4478726b645ce07f70859849cdd70f71327630d8fabf"
+    },
+    {
+      "bytes": 62381,
+      "path": "board-trajectory-tab.png",
+      "sha256": "f4a4afdc1a9788fa6b8f1998ab5bfd7cb54c677b01acd0b9a57f090b13cbc639"
+    },
+    {
+      "bytes": 1704,
+      "path": "check-01.json",
+      "sha256": "db56225b3e46e45d3b663d5253effed64136a77a9c36034ad47bcd9be19e691e"
+    },
+    {
+      "bytes": 2048,
+      "path": "result.json",
+      "sha256": "cc32204d7846bf40502cdb5bd4b41a293cac5bd935e6f879c70d46de2e91f695"
+    }
+  ]
+}

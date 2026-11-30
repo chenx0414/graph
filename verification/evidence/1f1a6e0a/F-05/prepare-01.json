@@ -1,0 +1,20 @@
+{
+  "_graph": "graph:allow-large-file: raw daemon response kept as evidence; generated data, not source",
+  "body": {
+    "conversationId": "0641c7de-bf5a-4510-ac6b-2347c442a69c",
+    "projectId": "verify",
+    "role": "project",
+    "taskId": "83cf76b4-69c3-4012-9078-a28fffceaaeb"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/projects/verify/thread",
+    "body": {
+      "requestId": "vg-f05-thread",
+      "text": "F-05 准备：建立项目会话"
+    },
+    "expectStatus": 200,
+    "id": "prepare.project-thread"
+  },
+  "status": 200
+}

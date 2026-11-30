@@ -1,0 +1,30 @@
+{
+  "createdAt": "2026-11-30T06:52:40Z",
+  "files": [
+    {
+      "bytes": 458,
+      "path": "assertions.json",
+      "sha256": "4a6db5d49b4b8997a34766d62ef374107e9b954413e246148c9b12d897e58021"
+    },
+    {
+      "bytes": 1711,
+      "path": "check-01.json",
+      "sha256": "8c5c68168340c68023df2737c0e307a652919506e5596447c9755ca7732c1faf"
+    },
+    {
+      "bytes": 103927,
+      "path": "ctl-settings.png",
+      "sha256": "2e4f2519453cc4761bea83160a320cce77af0136142987b784201451e684f8e5"
+    },
+    {
+      "bytes": 560,
+      "path": "prepare-01.json",
+      "sha256": "07ebaba65b67e4789933defe84b39a1bac5a2755e601966960bd56368bb8a1df"
+    },
+    {
+      "bytes": 2852,
+      "path": "result.json",
+      "sha256": "5f2adec550ad337c090c921e5a827bffde1816760faa98567a9e1aedca1d5c71"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-11-30T06:51:22Z",
+  "files": [
+    {
+      "bytes": 669,
+      "path": "assertions.json",
+      "sha256": "ade7723b0d712a9139cb834d05f8ee36f1b5cd06d603e1e79d5a0b240336c366"
+    },
+    {
+      "bytes": 1145,
+      "path": "check-01.json",
+      "sha256": "667738376c8e7cc3866bf29f63dafb0fa7728442bb84b31fd8498e8f6a672ad2"
+    },
+    {
+      "bytes": 86326,
+      "path": "composer-typed.png",
+      "sha256": "0633bb60438470e417169d64f7c432454af0ff3bbd361eb4212c234c63afed36"
+    },
+    {
+      "bytes": 556,
+      "path": "prepare-01.json",
+      "sha256": "179ace76fd2529ca8c08b110ffb84cf33e50155f5358488ba69e8e7ab0d14bec"
+    },
+    {
+      "bytes": 1145,
+      "path": "prepare-02.json",
+      "sha256": "13f4868afe000b1c4d62f2617cd2bda54720e265f254b5cae4e9cc413fe3cb57"
+    },
+    {
+      "bytes": 2494,
+      "path": "result.json",
+      "sha256": "d3913842710695e14fb5e7e07bfc87d2efcdfc3a8514f9f4eab218ca78a27ba8"
+    }
+  ]
+}

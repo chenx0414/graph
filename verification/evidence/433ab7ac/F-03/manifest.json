@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-11-30T06:51:14Z",
+  "files": [
+    {
+      "bytes": 226,
+      "path": "assertions.json",
+      "sha256": "09babb40ce0ac1e47450479199b893ceb799235423729a7f2cd77f0ecd97048a"
+    },
+    {
+      "bytes": 275,
+      "path": "check-01.json",
+      "sha256": "f2a4b8df3ad7b99004dec0f906affaaa93595ab1bcfeeccc05548def55068ea1"
+    },
+    {
+      "bytes": 60816,
+      "path": "conversations.png",
+      "sha256": "c04c0c94bcaf41403f0581314b8b0ad3bd76872116466ebe909c2d10449cf12c"
+    },
+    {
+      "bytes": 1528,
+      "path": "result.json",
+      "sha256": "d080bfe8b59f5dfff4a054ddde412666a5e02b19e7fc564d8806652d79d78dff"
+    }
+  ]
+}

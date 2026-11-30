@@ -1,0 +1,20 @@
+{
+  "_graph": "graph:allow-large-file: raw daemon response kept as evidence; generated data, not source",
+  "body": {
+    "conversationId": "9a0f1c64-1680-405c-bf74-cef028ac3fa8",
+    "projectId": "verify",
+    "role": "project",
+    "taskId": "748a5db6-7e76-42bf-ac79-bfada3ad5814"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/projects/verify/thread",
+    "body": {
+      "requestId": "ctl-settings-thread",
+      "text": "ctl settings：建立项目会话"
+    },
+    "expectStatus": 200,
+    "id": "ctl-settings.thread"
+  },
+  "status": 200
+}

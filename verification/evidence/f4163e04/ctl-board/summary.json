@@ -1,0 +1,15 @@
+{
+  "commit": "0cb0e65fa181f3a0f0312fbe1bdbd01e4f81e3c4",
+  "endedAt": "2026-11-30T06:52:30Z",
+  "error": "",
+  "failed": 0,
+  "feature": "ctl-board",
+  "lane": "headless",
+  "ok": true,
+  "passed": 2,
+  "run": "f4163e04",
+  "scenario": "ctl-board",
+  "skippedSteps": 0,
+  "startedAt": "2026-11-30T06:52:27Z",
+  "steps": 17
+}
