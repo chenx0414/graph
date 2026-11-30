@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -105,6 +106,10 @@ type settingsState struct {
 	document      json.RawMessage
 	revision      int
 	autoUpdate    bool
+	createOpen    bool
+	createRoot    string
+	createName    string
+	reported      string
 }
 
 func newSettingsState(address, token string) *settingsState {
@@ -147,7 +152,8 @@ func (s *settingsState) applySettings(startup []byte, startupErr error, settings
 			}
 		}
 	}
-	s.status = ""
+	s.status = s.reported
+	s.reported = ""
 	s.frame()
 }
 
@@ -261,7 +267,8 @@ func (s *settingsState) view(ctx *ui.Context) {
 						})
 					})
 				}
-				s.settingsSection(ctx, "项目", "归档的项目不再出现在会话列表里", projects...)
+				projects = append([]func(){func() { s.projectCreateRow(ctx) }}, projects...)
+				s.settingsSection(ctx, "项目", "归档的项目不再出现在会话列表里 · 也可以新建一个", projects...)
 			}
 			kit.Text(ctx, "凭据在「供应商」页管理 · 与 magpie 同一套", t.Text.Sm).TextColor(t.Muted).PaddingX(th.Space(4))
 		})
@@ -336,4 +343,95 @@ func (s *settingsState) autoUpdateSwitch(ctx *ui.Context) {
 
 func (s *settingsState) settingValue(ctx *ui.Context, value string) {
 	kit.Text(ctx, value, gwtheme.Of(ctx).Text.Sm).TextColor(gwtheme.Of(ctx).Muted)
+}
+
+func (s *settingsState) projectCreateRow(ctx *ui.Context) {
+	t, th := gwtheme.Of(ctx), ctx.Theme()
+	if !s.createOpen {
+		s.settingRow(ctx, "新建项目", "选一个本地目录，已有 Git 或空目录都行", func() {
+			if kit.Button(ctx, "新建项目…", kit.ButtonOpts{Variant: kit.Default, Size: kit.SizeSm}).Clicked() {
+				onUI(s.window, func() {
+					s.createOpen = true
+					s.status = ""
+					s.frame()
+				})
+			}
+		})
+		return
+	}
+	ui.Column(ctx).FillWidth().Gap(th.Space(2)).Padding(th.Space(2), th.Space(4)).Children(func() {
+		kit.Text(ctx, "目录", t.Text.Sm).TextColor(t.Muted)
+		kit.Text(ctx, "本地绝对路径；空目录会被初始化成 Git 仓库，已有仓库会直接采用", t.Text.Xs).TextColor(t.Muted)
+		kit.Input(ctx, &s.createRoot, kit.InputOpts{Placeholder: "/Users/you/workspace/new-project"}).
+			Label("目录").FillWidth()
+		kit.Text(ctx, "名称", t.Text.Sm).TextColor(t.Muted)
+		kit.Input(ctx, &s.createName, kit.InputOpts{Placeholder: "留空则用目录名"}).
+			Label("名称").FillWidth()
+		if s.status != "" {
+			kit.Text(ctx, s.status, t.Text.Xs).TextColor(t.Danger)
+		}
+		ui.Row(ctx).Gap(th.Space(1)).Children(func() {
+			if kit.Button(ctx, "创建", kit.ButtonOpts{Variant: kit.Default, Size: kit.SizeSm}).Clicked() {
+				onUI(s.window, func() { s.submitProjectCreate() })
+			}
+			if kit.Button(ctx, "取消", kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSm}).Clicked() {
+				onUI(s.window, func() {
+					s.createOpen = false
+					s.createRoot = ""
+					s.createName = ""
+					s.frame()
+				})
+			}
+		})
+	})
+}
+
+func (s *settingsState) submitProjectCreate() {
+	root := strings.TrimSpace(s.createRoot)
+	if root == "" {
+		s.status = "请填写目录路径"
+		s.frame()
+		return
+	}
+	go s.createProject(root, strings.TrimSpace(s.createName))
+}
+
+func (s *settingsState) createProject(root, name string) {
+	body := map[string]any{
+		"root":      root,
+		"requestId": requestID("project-create"),
+	}
+	if name != "" {
+		body["name"] = name
+	}
+	payload, err := s.api.post("/api/projects", body)
+	var answer struct {
+		ProjectID string `json:"projectId"`
+	}
+	if err == nil {
+		err = json.Unmarshal(payload, &answer)
+	}
+	onUI(s.window, func() {
+		if err != nil {
+			s.status = projectCreateFailure(payload, err)
+			s.frame()
+			return
+		}
+		s.createOpen = false
+		s.createRoot = ""
+		s.createName = ""
+		s.reported = "已创建项目 " + answer.ProjectID
+		s.status = s.reported
+		go s.load()
+	})
+}
+
+func projectCreateFailure(payload []byte, err error) string {
+	var refusal struct {
+		Message string `json:"message"`
+	}
+	if len(payload) > 0 && json.Unmarshal(payload, &refusal) == nil && strings.TrimSpace(refusal.Message) != "" {
+		return "创建失败：" + refusal.Message
+	}
+	return "创建失败：" + err.Error()
 }
