@@ -275,3 +275,17 @@ func TestCreatingTheSameProjectTwiceReplaysTheReceipt(t *testing.T) {
 		t.Fatalf("a replay opens one thread, got %d", len(threads))
 	}
 }
+
+func TestRefusingADuplicateNameLeavesNoDirectoryBehind(t *testing.T) {
+	fixture := seedProjectCreateFixture(t)
+	root := filepath.Join(t.TempDir(), "would-be-dir")
+	recorder := fixture.createProject(t, map[string]any{
+		"root": root, "name": "p1", "requestId": "create-dup-dir",
+	})
+	if recorder.Code == http.StatusOK {
+		t.Fatalf("a duplicate name is refused, got %s", recorder.Body.String())
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("a refused create leaves no directory, stat err %v", err)
+	}
+}

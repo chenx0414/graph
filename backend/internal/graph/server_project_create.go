@@ -61,6 +61,7 @@ func (runtime *TaskRuntime) CreateProject(input projectCreateInput, document any
 	root, name := projectCreateTarget(input.Root, input.Name)
 	runtime.checkProjectRootFree(root)
 	runtime.checkProjectNameFree(name)
+	projectCreateDirectory(root)
 	if document == nil || apply == nil {
 		Raise("invalid_config", "The daemon was started without a configuration file")
 	}
@@ -109,16 +110,19 @@ func projectCreateTarget(rawRoot, rawName string) (string, string) {
 	if strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
 		Raise("invalid_input", "The project name cannot contain a path separator: "+name)
 	}
-	info, err := os.Stat(root)
-	switch {
-	case err == nil && !info.IsDir():
+	if info, err := os.Stat(root); err == nil && !info.IsDir() {
 		Raise("invalid_input", "That path is a file, not a directory: "+root)
-	case os.IsNotExist(err):
-		if err := os.MkdirAll(root, 0o700); err != nil {
-			Raise("invalid_input", "The directory cannot be created: "+err.Error())
-		}
 	}
 	return root, name
+}
+
+func projectCreateDirectory(root string) {
+	if _, err := os.Stat(root); err == nil {
+		return
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		Raise("invalid_input", "The directory cannot be created: "+err.Error())
+	}
 }
 
 func (runtime *TaskRuntime) checkProjectRootFree(root string) {
