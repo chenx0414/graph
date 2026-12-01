@@ -64,6 +64,27 @@ func (s *shell) watchTasks() {
 	}
 }
 
+func (s *shell) healDaemon() bool {
+	record, ok := s.paths.ReadConsole()
+	if ok && s.paths.Reachable(record.URL) {
+		return false
+	}
+	s.healConsole()
+	return true
+}
+
+func (s *shell) healConsole() string {
+	info, ok := s.paths.ReadConsole()
+	if ok && s.paths.Reachable(info.URL) {
+		return info.URL
+	}
+	url := s.ensureDaemon()
+	if url != "" {
+		s.setConsole(url)
+	}
+	return url
+}
+
 func (s *shell) ensureDaemon() string {
 	if info, ok := s.paths.ReadConsole(); ok && s.paths.Reachable(info.URL) {
 		if result := s.daemon.refresh(); result.restart {
@@ -112,6 +133,7 @@ func (s *shell) ensureDaemon() string {
 
 func (s *shell) watchConversation() {
 	for range time.Tick(3 * time.Second) {
+		s.healDaemon()
 		var state *shellState
 		mygo.RunOnMain(func() {
 			state = s.chat

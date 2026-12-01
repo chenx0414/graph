@@ -19,10 +19,14 @@ type countingDaemon struct {
 	adopted    atomic.Int64
 	next       daemonRefresh
 	startErr   error
+	onStart    func()
 }
 
 func (d *countingDaemon) start() error {
 	d.starts.Add(1)
+	if d.onStart != nil {
+		d.onStart()
+	}
 	return d.startErr
 }
 func (d *countingDaemon) adopt(pid int)          { d.adopted.Add(1) }
@@ -33,9 +37,6 @@ func (d *countingDaemon) restart(reload bool) (bool, string) {
 }
 func (d *countingDaemon) status() daemonStatus { return daemonStatus{} }
 
-// A stale daemon is replaced on start, but only when nothing is running: the
-// restart ends the operation that was in flight, and the console re-renders a turn
-// that was already answered as interrupted.
 func TestAStaleDaemonIsNotReplacedWhileAnOperationRuns(t *testing.T) {
 	busy := &fakeBusy{}
 	busy.active.Store(true)
@@ -57,7 +58,6 @@ func TestAStaleDaemonIsNotReplacedWhileAnOperationRuns(t *testing.T) {
 	}
 }
 
-// Once the work settles the held-back restart runs, and only once.
 func TestAHeldBackDaemonRestartRunsOnceAfterSettling(t *testing.T) {
 	busy := &fakeBusy{}
 	busy.active.Store(true)
@@ -75,8 +75,6 @@ func TestAHeldBackDaemonRestartRunsOnceAfterSettling(t *testing.T) {
 	}
 }
 
-// An idle shell still replaces a stale daemon, which is what makes a rebuild take
-// effect at all.
 func TestAStaleDaemonIsReplacedWhenNothingRuns(t *testing.T) {
 	busy := &fakeBusy{}
 	daemon := &countingDaemon{}
@@ -90,10 +88,6 @@ func TestAStaleDaemonIsReplacedWhenNothingRuns(t *testing.T) {
 	}
 }
 
-// ensureDaemon is the path a freshly exec'd GUI takes on start. A rebuild makes the
-// daemon look stale, and the old code restarted it at once — which killed the turn
-// that was still running, forty seconds after the GUI itself had been replaced with
-// the same pid.
 func TestEnsureDaemonHoldsTheRestartWhileWorkRuns(t *testing.T) {
 	stateDir := t.TempDir()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -120,8 +114,6 @@ func TestEnsureDaemonHoldsTheRestartWhileWorkRuns(t *testing.T) {
 	}
 }
 
-// With nothing running the same call replaces the stale daemon, which is what makes
-// a rebuild take effect.
 func TestEnsureDaemonReplacesAStaleDaemonWhenIdle(t *testing.T) {
 	stateDir := t.TempDir()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,10 +141,6 @@ func writeConsole(t *testing.T, stateDir, url string, pid int) {
 	}
 }
 
-// A freshly exec'd GUI has no console address yet: setConsole runs later. "I have
-// not read the daemon" must not read as "nothing is running", or the first thing
-// the new process does is restart a stale daemon and end the turn that survived the
-// rebuild — which is exactly what the real probe measured, forty seconds in.
 func TestAFreshShellAsksTheDaemonItHasNotReadYet(t *testing.T) {
 	stateDir := t.TempDir()
 	active := 1
@@ -170,11 +158,6 @@ func TestAFreshShellAsksTheDaemonItHasNotReadYet(t *testing.T) {
 	}
 }
 
-// ensureDaemon has a second branch: when no console answers it starts a daemon.
-// start() runs the same launchctl plan — bootout, bootstrap — so it ends a running
-// operation just as a restart does. The probe measured the daemon replaced from
-// 157 to 1040 while an operation was dispatched, and this branch is where that
-// came from.
 func TestEnsureDaemonDoesNotStartWhileWorkRuns(t *testing.T) {
 	stateDir := t.TempDir()
 
