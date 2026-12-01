@@ -37,7 +37,7 @@ func (g *reloadGate) consider(path string, before, after fileStamp) bool {
 	return g.run(key, func() error { return g.replace(path) })
 }
 
-// run holds a replacing action while work is in flight, and runs it once later.
+// run defers a replacing action while work is in flight and runs it once later.
 func (g *reloadGate) run(key string, act func() error) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
