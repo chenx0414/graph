@@ -30,13 +30,13 @@ func AcquireOwner(path string) func() {
 		}
 		time.Sleep(ownerPoll)
 	}
-	ownerDiagnostic("owner_wait_gave_up", "still held after %v", ownerWait)
+	ownerDiagnostic("owner_wait_gave_up", "%s still held after %v", path, ownerWait)
 	Raise("owner_busy", "Another live daemon owns this state directory: "+path+" (held for the whole "+ownerWait.String()+" wait)")
 	return nil
 }
 
 func ownerDiagnostic(event, format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "graph: %s: %s\n", event, fmt.Sprintf(format, args...))
+	fmt.Fprintf(os.Stderr, "graph[%d]: %s: %s\n", os.Getpid(), event, fmt.Sprintf(format, args...))
 }
 
 func tryAcquireOwner(path string) (*sql.DB, func(*sql.DB), error) {

@@ -18,6 +18,7 @@ type daemon struct {
 	command    *exec.Cmd
 	adoptedPid int
 	phase      daemonPhase
+	launch     func() error
 }
 
 func newDaemon(paths Paths) *daemon { return &daemon{paths: paths, phase: daemonStopped} }
@@ -66,7 +67,7 @@ func (d *daemon) environment() []string {
 func (d *daemon) start() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.phase != daemonStopped {
+	if d.aliveLocked() {
 		return nil
 	}
 	d.adoptedPid = 0
@@ -78,7 +79,19 @@ func (d *daemon) start() error {
 	return d.startDirectly()
 }
 
+// A daemon adopted at launch keeps its phase after it dies, so the phase alone
+// cannot say whether one is running; start() returned a false success on it.
+func (d *daemon) aliveLocked() bool {
+	if d.command != nil && d.command.Process != nil {
+		return true
+	}
+	return d.phase.TracksAProcess() && d.adoptedPid > 0 && processAlive(d.adoptedPid)
+}
+
 func (d *daemon) startThroughLaunchAgent() error {
+	if d.launch != nil {
+		return d.launch()
+	}
 	d.stopStaleDaemon()
 	if insideAppBundle(d.paths.DaemonBin) {
 		d.paths.dropStableDaemon()
