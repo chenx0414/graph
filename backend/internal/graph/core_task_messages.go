@@ -32,3 +32,9 @@ func (s *TaskStore) CancelQueuedMessage(messageID string, at int64) bool {
 func (s *TaskStore) RetireTransferredMessage(messageID string, at int64) {
 	kernelExec(s.DB, "UPDATE messages SET state='cancelled',updated_at=MAX(?,updated_at+1) WHERE id=? AND state IN ('pending','queued')", at, messageID)
 }
+
+func (s *TaskStore) ReleaseStrandedMessage(messageID string, at int64) bool {
+	changes := kernelChanges(s.Db, `UPDATE messages SET state='pending',operation_id=NULL,updated_at=MAX(?,updated_at+1)
+        WHERE id=? AND state='delivered'`, at, messageID)
+	return changes > 0
+}

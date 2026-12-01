@@ -188,6 +188,10 @@ func (h *GraphHost) drive() {
 				defer func() { _ = recover() }()
 				h.Runtime.AbandonClosedUnsettledOperations(now)
 			}()
+			func() {
+				defer func() { _ = recover() }()
+				RequeueStrandedDelivered(h.Runtime.store, strandedRequeueLimit)
+			}()
 		}
 		dispatched := 0
 		if driving {

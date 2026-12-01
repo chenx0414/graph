@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -237,4 +238,37 @@ func launchAgentStart(paths Paths) error {
 
 func launchAgentBoot(paths Paths) error {
 	return runLaunchAgentPlan(launchAgentPlan(paths, true))
+}
+
+// verifyLaunchAgent is what makes a supervised launch real: launchctl reporting
+// success only says the job was accepted, not that it runs. A job left in state
+// "not running" is what the live failure measured, and believing it cost the window
+// thirty-two seconds and a lost turn.
+func verifyLaunchAgent(paths Paths) error {
+	if launchAgentRunning() {
+		return nil
+	}
+	record, ok := paths.ReadConsole()
+	if ok && paths.Reachable(record.URL) {
+		return nil
+	}
+	return errLaunchAgentNotRunning
+}
+
+var errLaunchAgentNotRunning = errors.New("the launch agent was accepted but no daemon is serving")
+
+// launchAgentRunning reads the job's own state rather than trusting the bootstrap
+// exit code.
+func launchAgentRunning() bool {
+	output, err := exec.Command("launchctl", "print", launchAgentService()).Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.SplitN(strings.TrimSpace(line), " = ", 2)
+		if len(fields) == 2 && fields[0] == "state" {
+			return strings.TrimSpace(fields[1]) == "running"
+		}
+	}
+	return false
 }

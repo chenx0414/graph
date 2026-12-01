@@ -13,12 +13,14 @@ import (
 )
 
 type daemon struct {
-	mu         sync.Mutex
-	paths      Paths
-	command    *exec.Cmd
-	adoptedPid int
-	phase      daemonPhase
-	launch     func() error
+	mu           sync.Mutex
+	paths        Paths
+	command      *exec.Cmd
+	adoptedPid   int
+	phase        daemonPhase
+	launch       func() error
+	verifyLaunch func() error
+	direct       func() error
 }
 
 func newDaemon(paths Paths) *daemon { return &daemon{paths: paths, phase: daemonStopped} }
@@ -67,28 +69,46 @@ func (d *daemon) environment() []string {
 func (d *daemon) start() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.aliveLocked() {
+	if d.stillServing() {
 		return nil
 	}
 	d.adoptedPid = 0
 	d.advanceLocked(daemonEventStart)
-	if err := d.startThroughLaunchAgent(); err == nil {
-		d.advanceLocked(daemonEventStartedSupervised)
-		return nil
+	if d.launch != nil {
+		if err := d.startThroughLaunchAgent(); err == nil {
+			d.advanceLocked(daemonEventStartedSupervised)
+			return nil
+		}
+	}
+	d.stopStaleDaemon()
+	if d.direct != nil {
+		return d.direct()
 	}
 	return d.startDirectly()
 }
 
-// A daemon adopted at launch keeps its phase after it dies, so the phase alone
-// cannot say whether one is running; start() returned a false success on it.
-func (d *daemon) aliveLocked() bool {
-	if d.command != nil && d.command.Process != nil {
+func (d *daemon) stillServing() bool {
+	if record, ok := d.paths.ReadConsole(); ok && d.paths.Reachable(record.URL) {
 		return true
+	}
+	if d.command != nil && d.command.Process != nil {
+		return processAlive(d.command.Process.Pid)
 	}
 	return d.phase.TracksAProcess() && d.adoptedPid > 0 && processAlive(d.adoptedPid)
 }
 
 func (d *daemon) startThroughLaunchAgent() error {
+	failure := d.launchThroughLaunchAgent()
+	if failure != nil {
+		return failure
+	}
+	if d.verifyLaunch != nil {
+		return d.verifyLaunch()
+	}
+	return verifyLaunchAgent(d.paths)
+}
+
+func (d *daemon) launchThroughLaunchAgent() error {
 	if d.launch != nil {
 		return d.launch()
 	}

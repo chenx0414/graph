@@ -51,7 +51,7 @@ func newScriptedDaemon(phase daemonPhase, adoptedPid int, command *exec.Cmd) *sc
 		phase:      phase,
 		adoptedPid: adoptedPid,
 		command:    command,
-		launch:     func() error { scripted.startCalls++; return nil },
+		direct:     func() error { scripted.startCalls++; return nil },
 	}
 	return scripted
 }
