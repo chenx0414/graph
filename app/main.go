@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -92,8 +93,9 @@ func (s *shell) ensureDaemon() string {
 			// decides. When work is in flight the restart is held back and the
 			// old daemon keeps serving; the next call takes the new one.
 			restarted := false
-			// One daemon restart is one replacement; the key keeps it to that.
-			s.reloadGate().run("daemon-restart", func() error {
+			// One stale daemon is one replacement: the key is the daemon it replaces,
+			// so the same one is not replaced twice and a later one still is.
+			s.reloadGate().buildOnce("daemon-restart|"+strconv.Itoa(info.PID), func() error {
 				if ok, _ := s.daemon.restart(result.reload); !ok {
 					return errDaemonRestartRefused
 				}
@@ -111,7 +113,7 @@ func (s *shell) ensureDaemon() string {
 	}
 	// start() runs the same bootout/bootstrap plan, so the gate decides here too.
 	started := false
-	s.reloadGate().run("daemon-start", func() error {
+	s.reloadGate().start(func() error {
 		if err := s.daemon.start(); err != nil {
 			log.Printf("[app] cannot start %s: %v", stableDaemonPath(s.paths), err)
 			return err

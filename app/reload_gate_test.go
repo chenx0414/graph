@@ -116,12 +116,12 @@ func TestTheGateAlsoHoldsADaemonRestart(t *testing.T) {
 	relaunch := &fakeRelaunch{}
 	gate := newReloadGate(busy, relaunch.exec)
 
-	ran := gate.run("test-restart", func() error { return relaunch.exec("/tmp/graphd") })
+	ran := gate.start(func() error { return relaunch.exec("/tmp/graphd") })
 	if ran {
 		t.Fatal("a daemon restart must wait while an operation runs")
 	}
 	busy.active.Store(false)
-	if !gate.run("test-restart", func() error { return relaunch.exec("/tmp/graphd") }) {
+	if !gate.start(func() error { return relaunch.exec("/tmp/graphd") }) {
 		t.Fatal("the deferred daemon restart must run once the operation settled")
 	}
 	if got := relaunch.execs.Load(); got != 1 {
@@ -209,7 +209,7 @@ func TestASuccessfulRestartDoesNotCloseTheGateForLaterBuilds(t *testing.T) {
 	gate := newReloadGate(busy, relaunch.exec)
 
 	// The launch path replaces a stale daemon while nothing runs.
-	if !gate.run("test-restart", func() error { return relaunch.exec("/tmp/graphd") }) {
+	if !gate.start(func() error { return relaunch.exec("/tmp/graphd") }) {
 		t.Fatal("an idle shell must replace the stale daemon at launch")
 	}
 
