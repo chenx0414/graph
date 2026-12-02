@@ -35,6 +35,22 @@ func chatRowAnswerRun(run transcriptRun) bool {
 	return !run.tools && len(run.messages) == 1 && run.messages[0].Role == "assistant"
 }
 
+// chatRowStepRun is one operating note inside a round: the RSI reload report,
+// the background notice that a tool finished, and the activity line the Agent
+// narrates while it works. They are evidence about the work, not something the
+// user or the Agent said, so they belong inside the folded steps even when the
+// round has no final answer to fold them under.
+func chatRowStepRun(run transcriptRun) bool {
+	if run.tools || len(run.messages) != 1 {
+		return false
+	}
+	message := run.messages[0]
+	if message.Role == "activity" {
+		return true
+	}
+	return message.Role == "system" && (message.Kind == "rsi" || message.Kind == "notice")
+}
+
 // chatFoldRows groups each round from its user message to the final answer,
 // gathering the interim thoughts and tool runs that came before that answer
 // into one collapsed fold. A round whose answer is still streaming keeps its
@@ -67,10 +83,27 @@ func chatFoldRows(runs []transcriptRun) []chatRow {
 			steps := append([]transcriptRun(nil), runs[index+1:final]...)
 			rows = append(rows, chatRow{kind: "fold", steps: steps, key: foldKey, foldKey: foldKey})
 			rows = append(rows, chatRowForRun(runs[final]))
-		} else {
-			for next := index + 1; next < end; next++ {
-				rows = append(rows, chatRowForRun(runs[next]))
+			index = end
+			continue
+		}
+		// A round without a final answer - interrupted, or still running - keeps
+		// its operating notes folded too, so the conversation stays the two
+		// voices and the notes stay one click away.
+		steps := []transcriptRun{}
+		pending := []transcriptRun{}
+		for next := index + 1; next < end; next++ {
+			if chatRowStepRun(runs[next]) {
+				steps = append(steps, runs[next])
+				continue
 			}
+			pending = append(pending, runs[next])
+		}
+		if len(steps) > 0 {
+			foldKey := "fold:steps:" + fmt.Sprint(runIdentity(run))
+			rows = append(rows, chatRow{kind: "fold", steps: steps, key: foldKey, foldKey: foldKey})
+		}
+		for _, queued := range pending {
+			rows = append(rows, chatRowForRun(queued))
 		}
 		index = end
 	}
