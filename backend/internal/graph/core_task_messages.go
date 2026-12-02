@@ -34,7 +34,14 @@ func (s *TaskStore) RetireTransferredMessage(messageID string, at int64) {
 }
 
 func (s *TaskStore) ReleaseStrandedMessage(messageID string, at int64) bool {
-	changes := kernelChanges(s.Db, `UPDATE messages SET state='pending',operation_id=NULL,updated_at=MAX(?,updated_at+1)
+	changes := kernelChanges(s.Db, `UPDATE messages
+        SET state='pending', operation_id=NULL, requeue_count=requeue_count+1, updated_at=MAX(?,updated_at+1)
+        WHERE id=? AND state='delivered'`, at, messageID)
+	return changes > 0
+}
+
+func (s *TaskStore) AbandonStrandedMessage(messageID string, at int64) bool {
+	changes := kernelChanges(s.Db, `UPDATE messages SET state='abandoned', updated_at=MAX(?,updated_at+1)
         WHERE id=? AND state='delivered'`, at, messageID)
 	return changes > 0
 }

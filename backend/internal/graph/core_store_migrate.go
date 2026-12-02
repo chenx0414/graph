@@ -228,6 +228,9 @@ func MigrateTaskSchema(db *sql.DB) {
 	if version < 68 {
 		migrateV68(db)
 	}
+	if version < 69 {
+		migrateV69(db)
+	}
 }
 
 func migrateV68(db *sql.DB) {

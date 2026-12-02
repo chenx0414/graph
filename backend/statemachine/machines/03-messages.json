@@ -56,6 +56,12 @@
           "label": "已完成",
           "tone": "success",
           "terminal": true
+        },
+        {
+          "name": "abandoned",
+          "label": "已放弃",
+          "tone": "danger",
+          "terminal": true
         }
       ],
       "transitions": [
@@ -103,6 +109,16 @@
           "from": "delivered",
           "to": "pending",
           "on": "retract"
+        },
+        {
+          "from": "delivered",
+          "to": "abandoned",
+          "on": "retry-exhausted"
+        },
+        {
+          "from": "delivered",
+          "to": "pending",
+          "on": "requeue-interrupted"
         }
       ]
     },

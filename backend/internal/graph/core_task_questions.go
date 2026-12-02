@@ -100,3 +100,16 @@ func (s *TaskStore) DiscardPendingAnswers(taskID, nodeID, reason string, at int6
  WHERE task_id=? AND node_id=? AND kind IN ('waiting','system_change') AND status='resolved'
    AND answers_delivered_by IS NULL`, reason, at, taskID, nodeID)
 }
+
+func (s *TaskStore) AskAboutExhaustedTurn(taskId, nodeId, messageId string, requeueCount int) {
+	kernelExec(s.DB, `INSERT INTO questions(id, task_id, node_id, kind, data, status, owner)
+        SELECT lower(hex(randomblob(16))), ?, ?, 'recovery', ?, 'open', 'user'
+        WHERE NOT EXISTS (SELECT 1 FROM questions WHERE task_id=? AND kind='recovery' AND status='open')`,
+		taskId, nodeId, CanonicalJSON(map[string]any{
+			"messageId":    messageId,
+			"reason":       "interrupted_turn",
+			"requeueCount": requeueCount,
+			"prompt": "这一轮被打断后重试到了上限，仍然没有跑完。它不会再自动重试——" +
+				"你可以现在重发这条消息（会再花一次模型调用），或者先放着。",
+		}), taskId)
+}
