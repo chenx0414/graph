@@ -2,6 +2,7 @@ package main
 
 import (
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -39,6 +40,10 @@ const (
 )
 
 type boardState struct {
+	// mu guards pages and active: a conversation load runs on a background
+	// goroutine and reaches boardPage through ensureBoardPageData, while the UI
+	// renders the same board.
+	mu             sync.Mutex
 	pages          []boardPage
 	active         int
 	path           string

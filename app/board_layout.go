@@ -177,6 +177,8 @@ func boardPanelTitle(kind string) string {
 }
 
 func (s *shellState) boardPage() *boardPage {
+	s.board.mu.Lock()
+	defer s.board.mu.Unlock()
 	if len(s.board.pages) == 0 {
 		s.board.pages = defaultBoardPages()
 		s.board.active = 0

@@ -379,3 +379,22 @@ func TestAReaderAtTheEndKeepsUpWithTheReplyBeingWritten(t *testing.T) {
 		}
 	}
 }
+
+// boardPage lazily creates the pages and clamps the active one, writing shell state
+// that the UI reads in the same frame. A conversation load runs on a background
+// goroutine and reaches it through ensureBoardPageData, so two goroutines touch that
+// state and the race detector reported it before the lock.
+func TestReadingTheBoardPageFromTwoGoroutinesIsSafe(t *testing.T) {
+	shell := &shellState{}
+	var wg sync.WaitGroup
+	for worker := 0; worker < 8; worker++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for read := 0; read < 100; read++ {
+				_ = shell.activeBoardKind()
+			}
+		}()
+	}
+	wg.Wait()
+}
