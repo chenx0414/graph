@@ -99,7 +99,7 @@ func chatFoldRows(runs []transcriptRun) []chatRow {
 			pending = append(pending, runs[next])
 		}
 		if len(steps) > 0 {
-			foldKey := "fold:steps:" + fmt.Sprint(runIdentity(run))
+			foldKey := "fold:" + fmt.Sprint(runIdentity(run))
 			rows = append(rows, chatRow{kind: "fold", steps: steps, key: foldKey, foldKey: foldKey})
 		}
 		for _, queued := range pending {

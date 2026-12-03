@@ -382,9 +382,6 @@ func (c *chatState) transcript(ctx *ui.Context) {
 		})
 		return
 	}
-	if c.historyLoading {
-		kit.SkeletonLine(ctx, 30, th.Space(1.5)).Padding(0, 0, th.Space(1), 0)
-	}
 	rows := chatFoldRows(c.runs())
 	c.list.Key = func(row int) any { return rows[row].key }
 	fade := ui.Box(ctx).Grow(1).FillWidth()
@@ -410,7 +407,7 @@ func (c *chatState) transcript(ctx *ui.Context) {
 	c.listFirst, c.listLast = first, last
 	if c.historySettle > 0 {
 		c.historySettle--
-	} else if !c.historyLoading && first == 0 && last >= 0 {
+	} else if !c.historyLoading && first <= 8 && last >= 0 {
 		c.ensureHistory()
 	}
 }

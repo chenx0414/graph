@@ -104,3 +104,29 @@ func containsSubstring(text, want string) bool {
 	}
 	return false
 }
+
+// Loading older messages gives the round above the viewport its final answer.
+// The fold that gathers its steps must keep its key across that change, or the
+// list loses its anchor and the reader is thrown to the top of the transcript.
+func TestTheStepsFoldKeepsItsKeyWhenTheAnswerArrives(t *testing.T) {
+	step := transcriptMessage{ID: "a0", Role: "activity", Kind: "activity", Text: "先看结构", State: "done", CreatedAt: 1_001_000}
+	user := transcriptMessage{ID: "u1", Role: "user", Kind: "chat", Text: "跑测试", State: "delivered", CreatedAt: 1_000_000}
+	withoutAnswer := chatFoldRows([]transcriptRun{
+		{tools: false, messages: []transcriptMessage{user}},
+		{tools: false, messages: []transcriptMessage{step}},
+	})
+	withAnswer := chatFoldRows([]transcriptRun{
+		{tools: false, messages: []transcriptMessage{user}},
+		{tools: false, messages: []transcriptMessage{step}},
+		{tools: false, messages: []transcriptMessage{{ID: "a1", Role: "assistant", Kind: "chat", Text: "通过了。", State: "done", CreatedAt: 1_010_000}}},
+	})
+	if len(withoutAnswer) != 2 || withoutAnswer[1].kind != "fold" {
+		t.Fatalf("the running round folds its steps, got %+v", withoutAnswer)
+	}
+	if len(withAnswer) != 3 || withAnswer[1].kind != "fold" {
+		t.Fatalf("the answered round folds its steps, got %+v", withAnswer)
+	}
+	if withoutAnswer[1].key != withAnswer[1].key {
+		t.Fatalf("the fold changes its key when the answer arrives: %q -> %q", withoutAnswer[1].key, withAnswer[1].key)
+	}
+}
