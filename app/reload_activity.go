@@ -9,6 +9,9 @@ type daemonActivity struct {
 	console  func() string
 	fromDisk func() (string, bool)
 	token    func() string
+	// appToken is the bridge token /api/app/activity requires. Without it the
+	// endpoint answers 403, and a 403 used to read as "nothing is running".
+	appToken func() string
 	client   func(address, token string) apiClient
 }
 
@@ -31,7 +34,11 @@ func (a daemonActivity) HasActiveOperation() bool {
 		}
 		address = found
 	}
-	payload, err := a.client(address, a.token()).get("/api/app/activity")
+	client := a.client(address, a.token())
+	if a.appToken != nil {
+		client.appToken = a.appToken()
+	}
+	payload, err := client.get("/api/app/activity")
 	if err != nil {
 		return false
 	}
@@ -53,6 +60,7 @@ func (s *shell) reloadGate() *reloadGate {
 			console:  s.consoleURL,
 			fromDisk: s.consoleOnDisk,
 			token:    func() string { return appToken(s.paths.StateDir) },
+			appToken: func() string { return appToken(s.paths.StateDir) },
 			client:   func(address, token string) apiClient { return newAPIClient(address, token) },
 		}
 		s.gate = newReloadGate(activity, execSelf)

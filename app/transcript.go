@@ -269,7 +269,8 @@ func newChatState(address, token string) *chatState {
 	claimShellOwner()
 	state := &chatState{api: newAPIClient(address, token), status: "正在读取会话…", expanded: map[string]bool{}, runBoundaries: map[string]bool{}, listFirst: -1, listLast: -1, pendingCaret: -1}
 	state.list.FollowEnd = true
-	state.list.FollowAnimation = &ui.Smooth
+	// graph: follow exactly, no spring: a spring retargeted by every streamed piece never settles and leaves the newest line below the view.
+	state.list.FollowAnimation = nil
 	state.md.CodeBlock = func(ctx *ui.Context, block *markdown.CodeBlockView) {
 		fade := ui.Box(ctx).FillWidth().MaskLinearGradient(chatRightFade())
 		fade.Children(func() { markdown.DefaultCodeBlock(ctx, block) })

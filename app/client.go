@@ -41,6 +41,9 @@ func rejectionMessage(payload []byte) string {
 type apiClient struct {
 	address string
 	token   string
+	// appToken is sent as x-graph-app-token for the /api/app/ endpoints, which
+	// reject a session cookie alone.
+	appToken string
 }
 
 func newAPIClient(address, token string) apiClient {
@@ -127,5 +130,8 @@ func (c apiClient) delete(path string) ([]byte, error) {
 func (c apiClient) authorize(request *http.Request) {
 	if c.token != "" {
 		request.Header.Set("Cookie", "graph_session="+c.token)
+	}
+	if c.appToken != "" {
+		request.Header.Set("x-graph-app-token", c.appToken)
 	}
 }
