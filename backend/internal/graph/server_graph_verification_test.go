@@ -8,8 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
+
+// awaitReads bounds how many times evidence is re-read before a failure is
+// reported. It is a read count, not a duration: a slow machine re-reads the same
+// number of times, so the outcome never depends on the clock.
+const awaitReads = 20
 
 func TestGraphVerificationPublishesFailureAndPassForTheSameCheck(t *testing.T) {
 	for _, scenario := range []struct {
@@ -129,16 +133,23 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		}
 		return view.Verification[0]
 	}
-	readUntil := func(want func(verificationEvidenceView) bool) verificationEvidenceView {
+	// await reads the evidence the run just settled. Drain already waited for every
+	// execution it started, so a receipt that is not there on the first read is a
+	// defect in the product, not a slow machine: polling would only hide it. The
+	// bound exists to turn that defect into a readable failure instead of a hang.
+	await := func(want func(verificationEvidenceView) bool) verificationEvidenceView {
 		t.Helper()
-		deadline := time.Now().Add(2 * time.Second)
-		for {
-			evidence := read()
-			if want(evidence) || time.Now().After(deadline) {
-				return evidence
-			}
-			time.Sleep(10 * time.Millisecond)
+		evidence := read()
+		reads := 1
+		for attempt := 0; attempt < awaitReads && !want(evidence); attempt++ {
+			evidence = read()
+			reads++
 		}
+		if !want(evidence) {
+			t.Logf("the receipts were still not settled after %d reads of a drained run", reads)
+			logVerificationAttempts(t, kernel, graphID, repo)
+		}
+		return evidence
 	}
 
 	implementationInput := func() {
@@ -183,7 +194,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		redCommit = commit("Define the check")
 		redID = run(redCommit)
 		if baseline == "expected" || staged {
-			evidence := readUntil(func(view verificationEvidenceView) bool { return view.Baseline != nil })
+			evidence := await(func(view verificationEvidenceView) bool { return view.Baseline != nil })
 			if evidence.Baseline == nil || evidence.Baseline.Id != redID || evidence.Baseline.Commit != redCommit {
 				logVerificationAttempts(t, kernel, graphID, repo)
 				t.Fatalf("baseline receipt = %+v, want operation %s at %s", evidence.Baseline, redID, redCommit)
@@ -223,7 +234,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 	if baseline == "delivered" {
 		store.SetTaskTargetSha(graphID, greenCommit)
 	}
-	evidence := readUntil(func(view verificationEvidenceView) bool { return view.Status == expected })
+	evidence := await(func(view verificationEvidenceView) bool { return view.Status == expected })
 	if evidence.Status != expected {
 		logVerificationAttempts(t, kernel, graphID, repo)
 		t.Fatalf("verification status = %q, want %q (%s)", evidence.Status, expected, evidence.Reason)
