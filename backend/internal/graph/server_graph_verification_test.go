@@ -147,7 +147,13 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 			return evidence
 		}
 		changed := make(chan struct{}, 1)
-		unsubscribe := store.OnEvent(func(string) {
+		unsubscribe := store.OnEvent(func(kind string) {
+			// Only the settle of an operation can carry a receipt. Reading on every
+			// store write would run the acceptance check, and its git calls, far more
+			// often than the evidence can change.
+			if kind != "graph.operation.settled" {
+				return
+			}
 			select {
 			case changed <- struct{}{}:
 			default:
@@ -164,7 +170,7 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 			case <-giveUp:
 				evidence := read()
 				if !want(evidence) {
-					t.Logf("no store change carried the receipt within %v", awaitDeadline)
+					t.Logf("no settled operation carried the receipt within %v", awaitDeadline)
 					logVerificationAttempts(t, kernel, graphID, repo)
 				}
 				return evidence
