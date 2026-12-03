@@ -183,7 +183,8 @@ func ParseGraphConfig(raw any, configPath string) GraphConfig {
 			seen[parsed.Id] = true
 			entries[index] = parsed
 		}
-		if len(entries) == 0 {
+		firstRun, _ := root["firstRun"].(bool)
+		if len(entries) == 0 && !firstRun {
 			configInvalid("models.entries must not be empty")
 		}
 		type providerBinding struct{ credentialID, baseURL string }

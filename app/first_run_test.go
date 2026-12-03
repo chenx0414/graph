@@ -22,8 +22,8 @@ func TestAFreshMachineGetsAConfigBeforeTheDaemonStarts(t *testing.T) {
 	if err := json.Unmarshal(raw, &document); err != nil {
 		t.Fatalf("the seeded config is not JSON: %v %s", err, raw)
 	}
-	if document["configured"] != false {
-		t.Fatalf("a seeded config is unconfigured, got %v", document["configured"])
+	if document["firstRun"] != true {
+		t.Fatalf("the seeded config marks the first run, got %v", document["firstRun"])
 	}
 	if _, ok := document["models"]; !ok {
 		t.Fatalf("the seeded config needs a models section, got %s", raw)

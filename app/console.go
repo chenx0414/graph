@@ -166,6 +166,6 @@ func (p Paths) seedConfig() error {
 	if err := os.MkdirAll(filepath.Dir(p.ConfigPath), 0o700); err != nil {
 		return err
 	}
-	body := []byte(`{"version":1,"revision":0,"configured":false,"credentials":{},"models":{"entries":[]}}`)
+	body := []byte(`{"version":1,"revision":0,"firstRun":true,"credentials":{},"models":{"entries":[]}}`)
 	return os.WriteFile(p.ConfigPath, body, 0o600)
 }
