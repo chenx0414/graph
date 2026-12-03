@@ -407,7 +407,7 @@ func (c *chatState) transcript(ctx *ui.Context) {
 	c.listFirst, c.listLast = first, last
 	if c.historySettle > 0 {
 		c.historySettle--
-	} else if !c.historyLoading && first <= 8 && last >= 0 {
+	} else if historyDue(first, last, 0, c.historyLoading) {
 		c.ensureHistory()
 	}
 }

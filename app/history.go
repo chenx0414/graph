@@ -6,6 +6,16 @@ import (
 )
 
 const historyPageSize = 200
+
+const historyPrefetchRow = 8
+
+func historyDue(first, last, settle int, loading bool) bool {
+	if loading || settle > 0 || last < 0 {
+		return false
+	}
+	return first <= historyPrefetchRow
+}
+
 const initialMessagePageSize = 60
 
 func oldestSeqOf(messages []transcriptMessage) int64 {
