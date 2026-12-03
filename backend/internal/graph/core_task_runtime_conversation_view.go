@@ -21,6 +21,21 @@ func messageQueryOf(query NodeEntryQuery) MessageQuery {
 	return converted
 }
 
+// questionPayload decodes a question column that is JSON, and keeps the raw text
+// when it is not. Callers only read it back out; losing one field is cheaper than
+// failing the conversation.
+func questionPayload(raw any) any {
+	text := kernelString(raw)
+	if text == "" {
+		return nil
+	}
+	var decoded any
+	if json.Unmarshal([]byte(text), &decoded) == nil {
+		return decoded
+	}
+	return text
+}
+
 func (conversations *TaskRuntimeConversations) View(conversationId string, query NodeEntryQuery) map[string]any {
 	runtime := conversations.runtime
 	runtime.ensureOpen()
@@ -75,16 +90,11 @@ func (conversations *TaskRuntimeConversations) View(conversationId string, query
 		questionRows = append(questionRows, kernelRows(runtime.store.Db, "SELECT id,task_id,node_id,operation_id,kind,status,data,answer,owner,asked_at FROM questions WHERE route_stage='user' AND status='open' ORDER BY rowid")...)
 	}
 	for _, row := range questionRows {
-		var data any
-		if err := json.Unmarshal([]byte(kernelString(row["data"])), &data); err != nil {
-			panic(err)
-		}
-		var answer any
-		if row["answer"] != nil {
-			if err := json.Unmarshal([]byte(kernelString(row["answer"])), &answer); err != nil {
-				panic(err)
-			}
-		}
+		// A question recorded before answers were stored as JSON holds the bare
+		// word. One such row must not fail the whole conversation: the window
+		// loses its transcript and the cursor that loads older pages with it.
+		data := questionPayload(row["data"])
+		answer := questionPayload(row["answer"])
 		anchorQuestions = append(anchorQuestions, AddQuestionWaitFacts(map[string]any{
 			"id":          kernelString(row["id"]),
 			"nodeId":      kernelString(row["node_id"]),
@@ -126,10 +136,7 @@ func (conversations *TaskRuntimeConversations) View(conversationId string, query
 			if kernelString(question["owner"]) != "user" {
 				continue
 			}
-			var data any
-			if err := json.Unmarshal([]byte(kernelString(question["data"])), &data); err != nil {
-				panic(err)
-			}
+			data := questionPayload(question["data"])
 			openQuestions = append(openQuestions, AddQuestionWaitFacts(map[string]any{
 				"id":     kernelString(question["id"]),
 				"nodeId": kernelString(question["node_id"]),
