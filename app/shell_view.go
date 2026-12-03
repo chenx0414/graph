@@ -121,7 +121,6 @@ func (s *shellState) conversationPane(ctx *ui.Context) {
 		Padding(th.Space(2), th.Space(2), th.Space(2), th.Space(2)).Gap(th.Space(0.5))
 	pane.Children(func() {
 		s.mainAgentCard(ctx)
-		s.newConversationRow(ctx)
 		if s.status != "" && (len(s.conversations) == 0 || !skeletonLoadingStatus(s.status)) {
 			if len(s.conversations) == 0 && skeletonLoadingStatus(s.status) {
 				skeletonSidebarRows(ctx, 6)
@@ -141,11 +140,16 @@ func (s *shellState) mainAgentCard(ctx *ui.Context) {
 		Border(gwtheme.Hairline, t.Border).Background(t.HoverTint).Focusable().Label("main agent 会话")
 	row.Justify(ui.Center)
 	open := func() {
-		if s.supervisorID != "" {
-			s.selectConversation(s.supervisorID)
+		switch {
+		case s.draftConversation:
 			return
+		case s.supervisorID == "":
+			go s.startMainAgent()
+		case len(s.conversations) == 0 || s.activeID == s.supervisorID:
+			onUI(s.window, func() { s.startDraftConversation() })
+		default:
+			s.selectConversation(s.supervisorID)
 		}
-		go s.startMainAgent()
 	}
 	row.OnClick(open)
 	switch {
@@ -167,27 +171,6 @@ func (s *shellState) mainAgentCard(ctx *ui.Context) {
 	kit.Elevate(ctx, row, gwtheme.ShadowSm)
 	row.Margin(0, 0, th.Space(1), 0)
 	kit.Separator(ctx, false).Margin(0, 0, th.Space(1.5), 0)
-}
-
-// newConversationRow is the entry that starts a thread of its own. It sits under
-// the main agent row so it is there before any project conversation exists, and
-// it opens an empty draft: nothing is written until the first message is sent.
-func (s *shellState) newConversationRow(ctx *ui.Context) {
-	t, th := gwtheme.Of(ctx), ctx.Theme()
-	row := ui.Row(ctx).FillWidth().Height(th.Space(8)).Padding(0, th.Space(2), 0, th.Space(2)).
-		Gap(th.Space(1.5)).AlignItems(ui.Center).Radius(t.Radius.Lg).
-		Focusable().Label(newConversationLabel)
-	if s.draftConversation {
-		row.Background(t.HoverTint.Alpha(1.75))
-	} else if row.Hovered() {
-		row.Background(t.Hover)
-	}
-	row.OnClick(func() { onUI(s.window, func() { s.startDraftConversation() }) })
-	row.Children(func() {
-		ui.Icon(ctx, iconChat).Size(gwtheme.IconSm, gwtheme.IconSm).TextColor(t.Muted)
-		kit.Text(ctx, newConversationLabel, t.Text.Lg).FontWeight(500).TextColor(t.Foreground)
-	})
-	row.Margin(0, 0, th.Space(0.5), 0)
 }
 
 func (s *shellState) conversationList(ctx *ui.Context) {
@@ -260,7 +243,7 @@ func (s *shellState) chatPane(ctx *ui.Context) {
 				skeletonChatTranscript(ctx)
 				return
 			}
-			kit.Text(ctx, "从左侧选择项目，或点「新对话」开始", t.Text.Base).TextColor(t.Muted).Padding(ctx.Theme().Space(5))
+			kit.Text(ctx, "从左侧选择项目，或点 Main Agent 开始新对话", t.Text.Base).TextColor(t.Muted).Padding(ctx.Theme().Space(5))
 			return
 		}
 		active.view(ctx)

@@ -68,11 +68,10 @@ type shellState struct {
 // project. /new keeps its own meaning (clear this conversation's agent context),
 // so the two are named differently on purpose.
 const (
-	newConversationLabel = "新对话"
 	// emptySidebarStatus is what the sidebar says when nothing is listed yet. It
 	// names the new-conversation entry, because that is the way out of an empty
 	// sidebar and it does not need a project.
-	emptySidebarStatus = "还没有项目会话，点「新对话」开始。"
+	emptySidebarStatus = "还没有项目会话，点 Main Agent 开始新对话。"
 )
 
 func newShellState(address, token string) *shellState {

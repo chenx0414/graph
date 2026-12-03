@@ -84,21 +84,50 @@ func (a *f1API) snapshot() (created []map[string]any, messages []string) {
 	return append([]map[string]any(nil), a.created...), append([]string(nil), a.messages...)
 }
 
-// TestTheSidebarOffersANewConversationEntry pins the entry F1 asked for: it sits
-// beside the main agent row, and it is there before any project conversation
-// exists, because starting one is exactly what a reader with an empty sidebar
-// wants.
-func TestTheSidebarOffersANewConversationEntry(t *testing.T) {
+func TestTheSidebarHasNoSeparateNewConversationRow(t *testing.T) {
 	api := newF1API()
 	api.rows = []map[string]any{{"id": "g1", "title": "Main", "role": "global", "archivedAt": nil}}
 	state := newShellState(api.server(t).URL, "tok")
 	state.load()
 	tester := frames(newTester(state.view, 1440, 900))
-	if !tester.HasText(newConversationLabel) {
-		t.Fatalf("the sidebar offers 新对话, texts %q", tester.Texts())
+	if _, ok := tester.Find("新对话"); ok {
+		t.Fatalf("the sidebar still has a separate 新对话 row, texts %q", tester.Texts())
 	}
 	if !tester.HasText("还没有项目会话") && !tester.HasText("从左侧选择项目") {
 		t.Fatalf("the empty sidebar keeps its guidance, texts %q", tester.Texts())
+	}
+}
+
+func TestClickingMainOnAnEmptySidebarStartsANewDraft(t *testing.T) {
+	api := newF1API()
+	api.rows = []map[string]any{{"id": "g1", "title": "Main", "role": "global", "archivedAt": nil}}
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("Main Agent"); err != nil {
+		t.Fatalf("click Main Agent: %v", err)
+	}
+	frames(tester)
+	if !state.draftConversation || state.activeID != draftConversationID {
+		t.Fatalf("clicking Main with no conversation must open a new draft, active %q draft %v", state.activeID, state.draftConversation)
+	}
+	if created, _ := api.snapshot(); len(created) != 0 {
+		t.Fatalf("opening the draft must not create a conversation, posts %v", created)
+	}
+}
+
+func TestClickingMainFromAProjectGoesToMainInsteadOfCreating(t *testing.T) {
+	api := newF1API()
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	state.selectConversation("p1")
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("Main Agent"); err != nil {
+		t.Fatalf("click Main Agent: %v", err)
+	}
+	frames(tester)
+	if state.draftConversation || state.activeID != "g1" {
+		t.Fatalf("clicking Main from a project opens Main, active %q draft %v", state.activeID, state.draftConversation)
 	}
 }
 
@@ -110,8 +139,8 @@ func TestANewConversationWaitsForItsFirstMessage(t *testing.T) {
 	state := newShellState(api.server(t).URL, "tok")
 	state.load()
 	tester := frames(newTester(state.view, 1440, 900))
-	if err := tester.Click(newConversationLabel); err != nil {
-		t.Fatalf("click 新对话: %v", err)
+	if err := tester.Click("Main Agent"); err != nil {
+		t.Fatalf("click Main Agent: %v", err)
 	}
 	tester = frames(tester)
 	if created, _ := api.snapshot(); len(created) != 0 {
@@ -121,8 +150,8 @@ func TestANewConversationWaitsForItsFirstMessage(t *testing.T) {
 	if chat == nil {
 		t.Fatal("the empty draft has no chat to type into")
 	}
-	if !tester.HasText("新对话") {
-		t.Fatalf("the empty draft says what it is, texts %q", tester.Texts())
+	if !state.draftConversation || state.activeID != draftConversationID {
+		t.Fatalf("the empty draft is the active scope, active %q draft %v", state.activeID, state.draftConversation)
 	}
 	stepUI(func() { chat.draft = "第一个问题" })
 	tester = frames(tester)
