@@ -229,7 +229,13 @@ func ListMessages(store *TaskStore, conversationId string, query MessageQuery) [
 		rows = conversationReverseRows(rows)
 	}
 	messages := make([]ConversationMessage, 0, len(rows))
-	durations := messageDurations(store, conversationId)
+	operationIds := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if operationId, ok := row["operation_id"].(string); ok && operationId != "" {
+			operationIds = append(operationIds, operationId)
+		}
+	}
+	durations := messageDurations(store, operationIds)
 	for _, row := range rows {
 		message := PublicMessage(conversationMessageFromRow(row))
 		if operationId, ok := row["operation_id"].(string); ok {
@@ -240,13 +246,21 @@ func ListMessages(store *TaskStore, conversationId string, query MessageQuery) [
 	return messages
 }
 
-func messageDurations(store *TaskStore, conversationId string) map[string]int64 {
+func messageDurations(store *TaskStore, operationIds []string) map[string]int64 {
 	durations := map[string]int64{}
-	for _, row := range kernelRows(store.Db, `SELECT m.operation_id AS operationId,
+	if len(operationIds) == 0 {
+		return durations
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(operationIds)), ",")
+	args := make([]any, 0, len(operationIds))
+	for _, operationId := range operationIds {
+		args = append(args, operationId)
+	}
+	for _, row := range kernelRows(store.Db, `SELECT i.operation_id AS operationId,
         MAX(i.settled_at) - MIN(i.dispatched_at) AS durationMs
-    FROM messages m JOIN invocations i ON i.operation_id = m.operation_id
-    WHERE m.conversation_id=? AND i.settled_at > i.dispatched_at
-    GROUP BY m.operation_id`, conversationId) {
+    FROM invocations i
+    WHERE i.operation_id IN (`+placeholders+`) AND i.settled_at > i.dispatched_at
+    GROUP BY i.operation_id`, args...) {
 		operationId := kernelString(row["operationId"])
 		duration := kernelInt(row["durationMs"])
 		if operationId != "" && duration > 0 {
