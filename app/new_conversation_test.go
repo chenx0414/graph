@@ -134,8 +134,48 @@ func TestClickingMainFromAProjectGoesToMainInsteadOfCreating(t *testing.T) {
 // TestANewConversationWaitsForItsFirstMessage pins the interaction: the entry
 // opens an empty draft and writes nothing, and the thread is created only when
 // the first message is sent, without a project.
+func TestClickingMainWhileItIsAlreadyOpenWithConversationsCreatesNothing(t *testing.T) {
+	api := newF1API()
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("Main Agent"); err != nil {
+		t.Fatalf("click Main Agent: %v", err)
+	}
+	frames(tester)
+	if state.draftConversation || state.activeID != "g1" {
+		t.Fatalf("Main already open must not start a draft, active %q draft %v", state.activeID, state.draftConversation)
+	}
+	if created, _ := api.snapshot(); len(created) != 0 {
+		t.Fatalf("clicking Main created a conversation: %v", created)
+	}
+}
+
+func TestLeavingADraftThenClickingMainReturnsToMain(t *testing.T) {
+	api := newF1API()
+	state := newShellState(api.server(t).URL, "tok")
+	state.load()
+	state.startDraftConversation()
+	state.selectConversation("p1")
+	if state.draftConversation {
+		t.Fatal("switching to a project must leave the draft scope")
+	}
+	tester := frames(newTester(state.view, 1440, 900))
+	if err := tester.Click("Main Agent"); err != nil {
+		t.Fatalf("click Main Agent: %v", err)
+	}
+	frames(tester)
+	if state.activeID != "g1" || state.draftConversation {
+		t.Fatalf("Main must open after a project, active %q draft %v", state.activeID, state.draftConversation)
+	}
+	if created, _ := api.snapshot(); len(created) != 0 {
+		t.Fatalf("returning to Main created a conversation: %v", created)
+	}
+}
+
 func TestANewConversationWaitsForItsFirstMessage(t *testing.T) {
 	api := newF1API()
+	api.rows = []map[string]any{{"id": "g1", "title": "Main", "role": "global", "archivedAt": nil}}
 	state := newShellState(api.server(t).URL, "tok")
 	state.load()
 	tester := frames(newTester(state.view, 1440, 900))

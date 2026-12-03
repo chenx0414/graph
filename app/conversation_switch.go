@@ -21,6 +21,7 @@ func (s *shellState) beginConversationSwitch(id string) *chatState {
 		return nil
 	}
 	s.activeID = id
+	s.draftConversation = false
 	if cached := s.cachedChatLocked(id); cached != nil {
 		cached.window = s.window
 		cached.providerOn = s.providersEnabled

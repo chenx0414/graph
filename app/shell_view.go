@@ -141,14 +141,14 @@ func (s *shellState) mainAgentCard(ctx *ui.Context) {
 	row.Justify(ui.Center)
 	open := func() {
 		switch {
-		case s.draftConversation:
-			return
 		case s.supervisorID == "":
 			go s.startMainAgent()
-		case len(s.conversations) == 0 || s.activeID == s.supervisorID:
-			onUI(s.window, func() { s.startDraftConversation() })
+		case len(s.conversations) == 0:
+			if !s.draftConversation {
+				onUI(s.window, func() { s.startDraftConversation() })
+			}
 		default:
-			s.selectConversation(s.supervisorID)
+			onUI(s.window, func() { s.selectConversation(s.supervisorID) })
 		}
 	}
 	row.OnClick(open)
