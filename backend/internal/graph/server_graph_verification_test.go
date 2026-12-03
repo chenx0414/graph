@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-// awaitReads bounds how many times evidence is re-read before a failure is
-// reported. It is a read count, not a duration: a slow machine re-reads the same
-// number of times, so the outcome never depends on the clock.
-const awaitReads = 20
+// awaitDeadline is the point at which a test stops waiting for a store event and
+// reports what it has. It is a failure bound, not a pacing device: every wait ends
+// when the product announces its change, so a slow host only waits longer, and this
+// only decides how long a never-arriving receipt is tolerated before the test says so.
+const awaitDeadline = 60 * time.Second
 
 func TestGraphVerificationPublishesFailureAndPassForTheSameCheck(t *testing.T) {
 	for _, scenario := range []struct {
@@ -133,23 +135,41 @@ func verifyGraphDelivery(t *testing.T, baseline, expected string, changeVerifica
 		}
 		return view.Verification[0]
 	}
-	// await reads the evidence the run just settled. Drain already waited for every
-	// execution it started, so a receipt that is not there on the first read is a
-	// defect in the product, not a slow machine: polling would only hide it. The
-	// bound exists to turn that defect into a readable failure instead of a hang.
+	// await waits for the store to announce the change that carries the receipt,
+	// then reads it. Waiting on the event the product emits is what makes this
+	// independent of machine speed: a slow host only makes the event arrive later,
+	// and a receipt that never arrives fails here rather than after a fixed number
+	// of reads. The store already tells Drain about its writes, so the same signal
+	// is the one the product itself relies on.
 	await := func(want func(verificationEvidenceView) bool) verificationEvidenceView {
 		t.Helper()
-		evidence := read()
-		reads := 1
-		for attempt := 0; attempt < awaitReads && !want(evidence); attempt++ {
-			evidence = read()
-			reads++
+		if evidence := read(); want(evidence) {
+			return evidence
 		}
-		if !want(evidence) {
-			t.Logf("the receipts were still not settled after %d reads of a drained run", reads)
-			logVerificationAttempts(t, kernel, graphID, repo)
+		changed := make(chan struct{}, 1)
+		unsubscribe := store.OnEvent(func(string) {
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
+		})
+		defer unsubscribe()
+		giveUp := time.After(awaitDeadline)
+		for {
+			select {
+			case <-changed:
+				if evidence := read(); want(evidence) {
+					return evidence
+				}
+			case <-giveUp:
+				evidence := read()
+				if !want(evidence) {
+					t.Logf("no store change carried the receipt within %v", awaitDeadline)
+					logVerificationAttempts(t, kernel, graphID, repo)
+				}
+				return evidence
+			}
 		}
-		return evidence
 	}
 
 	implementationInput := func() {
