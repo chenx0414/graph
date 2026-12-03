@@ -16,10 +16,6 @@ type SlowTestAllowance struct {
 	Allowed []string `json:"allowed"`
 }
 
-// SlowTests are the tests that `go test -short` skips. The fast gate runs with -short,
-// the nightly runs without it, and this list is the contract between the two: a test
-// that skips under -short must be named here, or the nightly suite silently covers less
-// than the fast one claims.
 func SlowTests(root string) ([]string, error) {
 	found := []string{}
 	for _, module := range []string{"backend", "app"} {

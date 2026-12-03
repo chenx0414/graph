@@ -182,7 +182,6 @@ func Install(options InstallOptions) (string, error) {
 	return message, nil
 }
 
-// A copy with no executable is not an install; checked before signing.
 func verifyInstalled(dest string) error {
 	executable, err := bundleExecutable(dest)
 	if err != nil {

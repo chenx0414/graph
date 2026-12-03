@@ -11,7 +11,7 @@ func ResolvePiExtensionSource(input PiExtensionSourceInput) (ResolvedPiExtension
 }
 
 type piExtensionSource struct {
-	kind    string // "npm", "git" or "local"
+	kind    string
 	spec    string
 	name    string
 	version string

@@ -24,8 +24,6 @@ type CILayer struct {
 var jobNamePattern = regexp.MustCompile(`^\s{2}([a-zA-Z][\w-]*):\s*$`)
 var jobLabelPattern = regexp.MustCompile(`^\s{4}name:\s*(.+?)\s*$`)
 
-// CILayers reads which jobs each workflow declares, so the documented layering
-// can never claim a job that the workflow no longer has.
 func CILayers(root string) ([]CILayer, error) {
 	layers := []CILayer{}
 	for _, relative := range []string{ciWorkflowPath, nightlyWorkflowPath} {
