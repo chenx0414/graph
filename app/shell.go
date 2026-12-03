@@ -373,16 +373,22 @@ func (s *shellState) loadConversationChat(id string) {
 	loaded.openProviders = func() { s.openModule("providers") }
 	loaded.contextReset = func() { s.refreshTrajectoryAfterReset() }
 	loaded.open(id)
-	s.chatMu.Lock()
-	if s.activeID != id || s.chat != current {
+	// This runs on a background goroutine, and the state it lands is the state the
+	// window renders: the chat the shell shows, the board page the panels read, and
+	// the frame that draws them. Installing them on the UI thread is what keeps a
+	// render from reading a half-swapped shell.
+	onUI(s.window, func() {
+		s.chatMu.Lock()
+		if s.activeID != id || s.chat != current {
+			s.chatMu.Unlock()
+			return
+		}
+		s.chat = loaded
 		s.chatMu.Unlock()
-		return
-	}
-	s.chat = loaded
-	s.chatMu.Unlock()
-	s.rememberChat(loaded)
-	s.ensureBoardPageData()
-	s.frame()
+		s.rememberChat(loaded)
+		s.ensureBoardPageData()
+		s.frame()
+	})
 }
 
 func (s *shellState) refresh() bool {
