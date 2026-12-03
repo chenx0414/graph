@@ -280,6 +280,19 @@ func logVerificationAttempts(t *testing.T, kernel *KernelStore, graphID, repo st
 			verificationGitAncestor(repo, target, commit), verificationOnlyBaseline(repo, target, commit, []string{"verify.sh"}))
 		t.Logf("  diff code=%d stdout=%q stderr=%q tree code=%d stdout=%q stderr=%q",
 			diff.Code, diff.Stdout, diff.Stderr, tree.Code, tree.Stdout, tree.Stderr)
+		// The three remaining filters findVerificationBaseline applies before the
+		// git checks above: the verdict, the failure text in the output, and the
+		// operation the attempt recorded. A nil receipt with all three true would
+		// mean the receipt is lost somewhere else.
+		outputs, _ := evaluated["outputs"].(map[string]any)
+		published, _ := outputs["result"].(map[string]any)
+		requested, _ := kernel.Content.Decode(g5Str(attempt["request"])).(map[string]any)
+		failureText := "wanted the new value"
+		t.Logf("  verdict=%q failureTextMatch=%v (text=%q stdout=%q stderr=%q) operationRecorded=%v",
+			g5Str(published["verdict"]),
+			strings.Contains(g5Str(published["stdout"]), failureText) || strings.Contains(g5Str(published["stderr"]), failureText),
+			failureText, g5Str(published["stdout"]), g5Str(published["stderr"]),
+			requested["operation"] != nil)
 	}
 }
 
