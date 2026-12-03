@@ -158,3 +158,14 @@ func (paths Paths) DaemonArgs() []string {
 	args = append(args, "--execute", "--dynamic", "--application-root", paths.SourceRoot)
 	return args
 }
+
+func (p Paths) seedConfig() error {
+	if _, err := os.Stat(p.ConfigPath); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(p.ConfigPath), 0o700); err != nil {
+		return err
+	}
+	body := []byte(`{"version":1,"revision":0,"configured":false,"credentials":{},"models":{"entries":[]}}`)
+	return os.WriteFile(p.ConfigPath, body, 0o600)
+}

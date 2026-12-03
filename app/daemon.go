@@ -172,6 +172,9 @@ func (d *daemon) stopStaleDaemon() {
 }
 
 func (d *daemon) startDirectly() error {
+	if err := os.MkdirAll(d.paths.StateDir, 0o700); err != nil {
+		return err
+	}
 	logPath := filepath.Join(d.paths.StateDir, "daemon-shell.log")
 	file, err := os.Create(logPath)
 	if err != nil {

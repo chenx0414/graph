@@ -87,6 +87,9 @@ func (s *shell) healConsole() string {
 }
 
 func (s *shell) ensureDaemon() string {
+	if err := s.paths.seedConfig(); err != nil {
+		log.Printf("[app] cannot prepare the first-run config: %v", err)
+	}
 	if info, ok := s.paths.ReadConsole(); ok && s.paths.Reachable(info.URL) {
 		if result := s.daemon.refresh(); result.restart {
 			// A stale daemon ends the operation that is running, so the gate
