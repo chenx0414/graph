@@ -53,3 +53,54 @@ func TestTheOperationalChatterStaysReachableInsideTheSteps(t *testing.T) {
 		}
 	}
 }
+
+// The same concept keeps one name. A round with a final answer folds under
+// 思考与工具调用; a round still running (or interrupted) showed only "用时 29s",
+// which names nothing. A reader should not have to learn two labels.
+func TestTheStepsFoldUnderOneNameInEveryRound(t *testing.T) {
+	noAnswer := &chatState{messages: []transcriptMessage{
+		{ID: "u1", Role: "user", Kind: "chat", Text: "跑测试", State: "delivered", CreatedAt: 1_000_000},
+		{ID: "t1", Role: "tool", Kind: "tool", Text: "bash: ls", State: "done",
+			Data: transcriptMessageData{Tool: "bash", ToolCallID: "c1"}, CreatedAt: 1_001_000},
+		{ID: "t2", Role: "tool", Kind: "tool", Text: "bash: pwd", State: "done",
+			Data: transcriptMessageData{Tool: "bash", ToolCallID: "c2"}, CreatedAt: 1_030_000},
+	}}
+	texts := frames(newTester(noAnswer.view, 900, 700)).Texts()
+	joined := ""
+	for _, text := range texts {
+		joined += text + "\n"
+	}
+	if !containsText(texts, "思考与工具调用") {
+		t.Fatalf("the running round's steps carry the same name, texts %q", joined)
+	}
+	if containsExactText(texts, "用时 29s") {
+		t.Fatalf("the bare duration names nothing, texts %q", joined)
+	}
+}
+
+func containsText(texts []string, want string) bool {
+	for _, text := range texts {
+		if len(text) >= len(want) && containsSubstring(text, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsExactText(texts []string, want string) bool {
+	for _, text := range texts {
+		if text == want {
+			return true
+		}
+	}
+	return false
+}
+
+func containsSubstring(text, want string) bool {
+	for start := 0; start+len(want) <= len(text); start++ {
+		if text[start:start+len(want)] == want {
+			return true
+		}
+	}
+	return false
+}

@@ -227,9 +227,11 @@ func (c *chatState) toolRow(ctx *ui.Context, run transcriptRun) {
 			failed++
 		}
 	}
-	label := "用时 " + worked
-	if worked == "" {
-		label = strconv.Itoa(len(run.messages)) + " 次工具调用"
+	// The steps of a round keep one name whether the round has a final answer
+	// yet or not: a bare "用时 29s" told the reader nothing about what it was.
+	label := "思考与工具调用 · " + strconv.Itoa(len(run.messages)) + " 次工具调用"
+	if worked != "" {
+		label = "思考与工具调用 · 用时 " + worked
 	}
 	if failed > 0 {
 		label += " · " + strconv.Itoa(failed) + " 失败"

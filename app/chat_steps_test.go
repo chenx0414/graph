@@ -26,14 +26,14 @@ func TestTheFinalAnswerFoldsTheStepsThatCameBeforeIt(t *testing.T) {
 	if !tester.HasText("思考与工具调用") {
 		t.Fatalf("the steps fold above the final answer, texts %q", tester.Texts())
 	}
-	if tester.HasText("1 次工具调用") {
+	if tester.HasText("思考与工具调用 · 1 次工具调用") {
 		t.Fatalf("the folded steps start collapsed, texts %q", tester.Texts())
 	}
 	if err := tester.Click("思考与工具调用"); err != nil {
 		t.Fatalf("open the folded steps: %v", err)
 	}
 	tester = frames(tester)
-	if !tester.HasText("1 次工具调用") {
+	if !tester.HasText("思考与工具调用 · 1 次工具调用") {
 		t.Fatalf("opening the fold lists the tool run, texts %q", tester.Texts())
 	}
 	if !tester.HasText("思考与工具调用") {
@@ -43,7 +43,7 @@ func TestTheFinalAnswerFoldsTheStepsThatCameBeforeIt(t *testing.T) {
 		t.Fatalf("fold the steps again: %v", err)
 	}
 	tester = frames(tester)
-	if tester.HasText("1 次工具调用") {
+	if tester.HasText("思考与工具调用 · 1 次工具调用") {
 		t.Fatalf("closing the fold hides the tool run again, texts %q", tester.Texts())
 	}
 }
@@ -56,10 +56,12 @@ func TestARunningAnswerKeepsItsStepsOpen(t *testing.T) {
 		{ID: "a1", Role: "assistant", Kind: "chat", Text: "正在整理结果", State: "streaming", CreatedAt: 1_010_000},
 	}
 	tester := frames(newTester(state.view, 760, 620))
-	if tester.HasText("思考与工具调用") {
+	// The fold names itself exactly "思考与工具调用"; while the answer streams the
+	// round lists the tool run in the open instead of folding it under that name.
+	if exactText(tester.Texts(), "思考与工具调用") {
 		t.Fatalf("a running answer folds nothing yet, texts %q", tester.Texts())
 	}
-	if !tester.HasText("1 次工具调用") {
+	if !tester.HasText("思考与工具调用 · 1 次工具调用") {
 		t.Fatalf("the running round shows its tool run, texts %q", tester.Texts())
 	}
 }
@@ -101,7 +103,7 @@ func TestTheFoldKeepsTheInterimThoughtsToo(t *testing.T) {
 	if !tester.HasText("先看看仓库结构。") {
 		t.Fatalf("opening the fold brings the interim thought back, texts %q", tester.Texts())
 	}
-	if !tester.HasText("1 次工具调用") {
+	if !tester.HasText("思考与工具调用 · 1 次工具调用") {
 		t.Fatalf("opening the fold brings the tool run back, texts %q", tester.Texts())
 	}
 }

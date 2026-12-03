@@ -57,20 +57,20 @@ func TestTheToolActivityStartsFoldedUnderItsDurationHeader(t *testing.T) {
 	second.CreatedAt = 1_181_000
 	state.messages = []transcriptMessage{first, second}
 	tester := frames(newTester(state.view, 760, 620))
-	if !tester.HasText("用时 3m 1s") {
+	if !tester.HasText("思考与工具调用 · 用时 3m 1s") {
 		t.Fatalf("the run shows its duration header, texts %q", tester.Texts())
 	}
 	if tester.HasText("已运行 echo hi; go test ./...") {
 		t.Fatalf("the activity starts folded, texts %q", tester.Texts())
 	}
-	if err := tester.Click("用时 3m 1s"); err != nil {
+	if err := tester.Click("思考与工具调用 · 用时 3m 1s"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	frames(tester)
 	if !tester.HasText("已运行 echo hi; go test ./...") {
 		t.Fatalf("opening lists the commands, texts %q", tester.Texts())
 	}
-	if err := tester.Click("用时 3m 1s"); err != nil {
+	if err := tester.Click("思考与工具调用 · 用时 3m 1s"); err != nil {
 		t.Fatalf("fold the activity: %v", err)
 	}
 	frames(tester)
@@ -101,7 +101,7 @@ func TestAToolRowExpandsIntoTheCodexPanel(t *testing.T) {
 	message.CreatedAt = 1_000_000
 	state.messages = []transcriptMessage{message}
 	tester := frames(newTester(state.view, 760, 620))
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	tester = frames(tester)
@@ -131,7 +131,7 @@ func TestAToolRowShowsItsArgumentsAndReturnValue(t *testing.T) {
 	message.CreatedAt = 1_000_000
 	state.messages = []transcriptMessage{message}
 	tester := frames(newTester(state.view, 760, 620))
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	tester = frames(tester)
@@ -155,7 +155,7 @@ func TestAShellRowKeepsItsCommandOutOfTheArgumentsBlock(t *testing.T) {
 	message.CreatedAt = 1_000_000
 	state.messages = []transcriptMessage{message}
 	tester := frames(newTester(state.view, 760, 620))
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	tester = frames(tester)
@@ -182,7 +182,7 @@ func TestAToolRowFallsBackToItsArgumentsForTheCommand(t *testing.T) {
 	message.CreatedAt = 1_000_000
 	state.messages = []transcriptMessage{message}
 	tester := frames(newTester(state.view, 760, 620))
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	tester = frames(tester)
@@ -205,7 +205,7 @@ func TestAGroupedCommandRowDoesNotRepeatItsArguments(t *testing.T) {
 	second.CreatedAt = 1_001_000
 	state.messages = []transcriptMessage{first, second}
 	tester := frames(newTester(state.view, 760, 620))
-	if err := tester.Click("用时 1s"); err != nil {
+	if err := tester.Click("思考与工具调用 · 用时 1s"); err != nil {
 		t.Fatalf("open the activity: %v", err)
 	}
 	tester = frames(tester)
@@ -243,7 +243,7 @@ func TestATimedToolRowShowsTheFailureCountWhileFolded(t *testing.T) {
 	second.CreatedAt = 1_181_000
 	state.messages = []transcriptMessage{first, second}
 	tester := frames(newTester(state.view, 760, 620))
-	if !tester.HasText("用时 3m 1s · 1 失败") {
+	if !tester.HasText("思考与工具调用 · 用时 3m 1s · 1 失败") {
 		t.Fatalf("the timed folded row names the failed call, texts %q", tester.Texts())
 	}
 }

@@ -69,7 +69,7 @@ func TestAToolPanelShowsTheStringErrorText(t *testing.T) {
 	for frame := 0; frame < 3; frame++ {
 		render(tester)
 	}
-	if err := tester.Click("1 次工具调用 · 1 失败"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用 · 1 失败"); err != nil {
 		t.Fatalf("open the tool run: %v", err)
 	}
 	tester = frames(tester)

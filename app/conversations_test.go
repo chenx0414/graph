@@ -276,7 +276,7 @@ func TestToolRunsExpandAndCollapse(t *testing.T) {
 	if tester.HasText("已运行 ls") {
 		t.Fatalf("a folded run must not show its commands, texts %q", tester.Texts())
 	}
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("open the run: %v", err)
 	}
 	for frame := 0; frame < 3; frame++ {
@@ -285,7 +285,7 @@ func TestToolRunsExpandAndCollapse(t *testing.T) {
 	if !tester.HasText("已运行 ls") {
 		t.Fatalf("an open run shows its commands, texts %q", tester.Texts())
 	}
-	if err := tester.Click("1 次工具调用"); err != nil {
+	if err := tester.Click("思考与工具调用 · 1 次工具调用"); err != nil {
 		t.Fatalf("fold the run: %v", err)
 	}
 	for frame := 0; frame < 3; frame++ {

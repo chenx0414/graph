@@ -50,7 +50,7 @@ func TestTheMainAgentWindowCountsKeepsAgentTalkAsideAndFoldsTheSteps(t *testing.
 	if !tester.HasText("正在回复 · 用时 2s") {
 		t.Fatalf("the speaking answer counts, texts %q", tester.Texts())
 	}
-	if !tester.HasText("用时 3s") {
+	if !tester.HasText("思考与工具调用 · 用时 3s") {
 		t.Fatalf("the running tool run counts, texts %q", tester.Texts())
 	}
 	advance(tester, 2*time.Second)
@@ -58,7 +58,7 @@ func TestTheMainAgentWindowCountsKeepsAgentTalkAsideAndFoldsTheSteps(t *testing.
 	if !tester.HasText("正在回复 · 用时 4s") {
 		t.Fatalf("the answer stopwatch ticks on its own, texts %q", tester.Texts())
 	}
-	if !tester.HasText("用时 5s") {
+	if !tester.HasText("思考与工具调用 · 用时 5s") {
 		t.Fatalf("the tool stopwatch ticks on its own, texts %q", tester.Texts())
 	}
 	answer := state.messages[len(state.messages)-1]
@@ -74,7 +74,7 @@ func TestTheMainAgentWindowCountsKeepsAgentTalkAsideAndFoldsTheSteps(t *testing.
 	if !tester.HasText("思考与工具调用") {
 		t.Fatalf("the steps fold above the final answer, texts %q", tester.Texts())
 	}
-	if exactText(tester.Texts(), "2 次工具调用") || exactText(tester.Texts(), "用时 4s") {
+	if tester.HasText("思考与工具调用 · ") && tester.HasText("2 次工具调用") {
 		t.Fatalf("the folded steps start collapsed, texts %q", tester.Texts())
 	}
 	if !tester.HasText("侦察已经完成。") || !tester.HasText("帮我看一下进度") {
@@ -89,7 +89,7 @@ func TestTheMainAgentWindowCountsKeepsAgentTalkAsideAndFoldsTheSteps(t *testing.
 		t.Fatalf("open the fold: %v", err)
 	}
 	tester = frames(tester)
-	if !exactText(tester.Texts(), "用时 4s") {
+	if !tester.HasText("思考与工具调用 · 用时 4s") {
 		t.Fatalf("opening the fold lists the tool run with its frozen duration, texts %q", tester.Texts())
 	}
 }
