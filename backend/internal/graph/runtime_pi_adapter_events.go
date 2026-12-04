@@ -1,11 +1,9 @@
 package graph
 
 import (
-	"strings"
-	"sync"
-
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 type piAdapterLiveTurn struct {
@@ -46,14 +44,7 @@ func (live *piAdapterLiveTurn) nextOrdinal() int {
 	return live.ordinal
 }
 
-// graph: temporary diagnostic - remove once the write path is confirmed on a real instance.
-var streamDiag sync.Once
-
 func (live *piAdapterLiveTurn) flushPart(part *piAdapterPart, force bool) {
-	streamDiag.Do(func() {
-		fmt.Printf("[stream-diag] flushPart conversation=%v buffer=%d force=%v ordinal=%d\n",
-			live.conversation != nil, len(part.buffer), force, part.ordinal)
-	})
 	if live.conversation == nil || part.buffer == "" {
 		return
 	}
@@ -75,6 +66,19 @@ func (live *piAdapterLiveTurn) flushDeltas(force bool) {
 	for _, key := range live.partsOrder {
 		live.flushPart(live.parts[key], force)
 	}
+}
+
+// graph: whatever arrived after the walk's last sample never reached the reader, so the message that ends the turn owes it the rest.
+func (live *piAdapterLiveTurn) topUpStream(text string) {
+	if live.conversation == nil || text == "" {
+		return
+	}
+	part := live.livePart(0)
+	if !strings.HasPrefix(text, part.text) || len(text) == len(part.text) {
+		return
+	}
+	part.buffer += text[len(part.text):]
+	part.text = text
 }
 
 func (live *piAdapterLiveTurn) livePart(contentIndex int) *piAdapterPart {
@@ -147,6 +151,7 @@ func (live *piAdapterLiveTurn) handle(event map[string]any) {
 			}
 		}
 		// graph: flush on message end for a chat too - the deltas exist only for the case with a conversation.
+		live.topUpStream(text)
 		live.flushDeltas(true)
 		live.currentEntryId = ""
 		return

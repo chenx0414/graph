@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,11 +13,13 @@ import (
 	"github.com/MichaelKinsy/PiG/durable/harness"
 )
 
-const livePollInterval = 200 * time.Millisecond
+// graph: matches Settings.Progress.PartialIntervalMs, so no committed piece waits for a second sample; one poll costs about 0.2 ms.
+const livePollInterval = 100 * time.Millisecond
 
 type liveShape struct {
 	busy        bool
 	turns       int
+	text        string
 	tools       map[string]string
 	names       map[string]string
 	args        map[string]ai.JsonObject
@@ -36,9 +39,12 @@ func liveShapeOf(state *harness.LiveState) liveShape {
 	}
 	if state.Generation != nil && state.Generation.Message != nil {
 		for _, block := range state.Generation.Message.Content {
-			if call, ok := block.(ai.ToolCall); ok {
-				shape.names[call.ID] = call.Name
-				shape.args[call.ID] = call.Arguments
+			switch block := block.(type) {
+			case ai.TextContent:
+				shape.text += block.Text
+			case ai.ToolCall:
+				shape.names[block.ID] = block.Name
+				shape.args[block.ID] = block.Arguments
 			}
 		}
 	}
@@ -59,6 +65,14 @@ func liveShapeOf(state *harness.LiveState) liveShape {
 
 func diffLive(previous, next liveShape) []map[string]any {
 	reports := []map[string]any{}
+	if delta, ok := grownText(previous.text, next.text); ok {
+		reports = append(reports, map[string]any{
+			"type": "message_update",
+			"assistantMessageEvent": map[string]any{
+				"type": "text_delta", "contentIndex": float64(0), "delta": delta,
+			},
+		})
+	}
 	if !previous.busy && next.busy {
 		reports = append(reports, map[string]any{"type": "agent_start"})
 	}
@@ -163,6 +177,14 @@ type liveWalk struct {
 	mutex   sync.Mutex
 	seeded  bool
 	seen    liveShape
+}
+
+// graph: a rewritten partial is not a delta, so its characters must not reach the reader; the finished message corrects it.
+func grownText(previous, next string) (string, bool) {
+	if !strings.HasPrefix(next, previous) || len(next) == len(previous) {
+		return "", false
+	}
+	return next[len(previous):], true
 }
 
 func (walk *liveWalk) seed(ctx context.Context) bool {
