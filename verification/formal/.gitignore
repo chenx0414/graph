@@ -1,0 +1,2 @@
+# The TLA+ tools jar is fetched by queue-claim/install.sh, not committed.
+.tools/
