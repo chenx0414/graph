@@ -39,17 +39,14 @@ func TestTheConversationEndpointCarriesTheStreamWhileTheTurnRuns(t *testing.T) {
 	if task == "" {
 		t.Fatalf("the thread has no anchor task")
 	}
-	// A fresh thread has no node yet; the operation needs one only because a foreign
-	// key says so, so the fixture makes the smallest node the schema accepts.
-	kernelExec(runtime.store.Db, `INSERT INTO nodes(task_id,id,spec) VALUES(?,?,?)`,
-		task, "master", `{"role":"master","action":"supervise"}`)
-	kernelExec(runtime.store.Db, `INSERT INTO instances(id,task_id,node_id,model) VALUES(?,?,?,?)`,
-		"inst", task, "master", "seed")
-	nodeRow := map[string]any{"id": "master"}
-	instanceRow := map[string]any{"id": "inst"}
+	// The store owns these tables, so the fixture asks it rather than writing SQL: the
+	// turn needs a node, an instance and the operation the adapter publishes under.
+	runtime.store.CreateNode(task, "master", `{"role":"master","action":"supervise"}`, "inst")
+	model := "seed"
+	runtime.store.CreateInstance("inst", task, "master", nil, &model, 0, 1)
 	operationID := newUUID()
-	kernelExec(runtime.store.Db, `INSERT INTO operations(id,task_id,node_id,instance_id,generation,spec,state,reserved,worker_active,dispatched_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`, operationID, task, kernelString(nodeRow["id"]), kernelString(instanceRow["id"]), 1, "{}", "not_sent", 0, 0, NowMillis())
+	instanceID := "inst"
+	runtime.store.RecordOperationIntent(operationID, task, "master", &instanceID, 1, "{}", 0, "")
 	// The adapter publishes the accumulated text with each delta, which is what makes
 	// a reader that missed the last poll still see the whole reply.
 	accumulated := ""

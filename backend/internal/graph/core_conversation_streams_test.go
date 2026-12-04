@@ -14,33 +14,32 @@ func streamFixture(t *testing.T, operationState string, settled bool, deltas []s
 	t.Cleanup(store.Close)
 	conversationID := newUUID()
 	operationID := newUUID()
-	exec := func(query string, args ...any) {
-		if _, err := store.Db.Exec(query, args...); err != nil {
-			t.Fatalf("%s: %v", query, err)
-		}
-	}
-	exec(`INSERT INTO projects(id,root,grants) VALUES('p1','/tmp/p1','[]')`)
-	exec(`INSERT INTO tasks(id,project_id,request,created_seq,phase,conversation_id)
-        VALUES('task-1','p1','r',1,'chatting',?)`, conversationID)
-	exec(`INSERT INTO conversations(id,project_id,workspace_project_id,anchor_task_id,title,created_seq,created_at,role)
-        VALUES(?,NULL,'p1','task-1','c',1,?,?)`, conversationID, NowMillis(), "global")
-	// A turn still running has no settled_at, not a zero: the store writes NULL and
-	// the query distinguishes the two, so a fixture that wrote 0 would test a state
-	// the daemon never produces.
-	var settledAt any
+	// The store owns every table this needs, so the fixture asks it rather than
+	// writing SQL: a project, the thread's task and conversation, the node and
+	// instance a turn runs on, and the operation the adapter publishes under.
+	store.RegisterProject("p1", "/tmp/p1", "[]")
+	store.CreateConversationTask("task-1", "p1", "r", "chatting", 1, conversationID)
+	workspace := "p1"
+	store.CreateConversation(conversationID, nil, workspace, "task-1", "c", 1, NowMillis())
+	store.CreateNode("task-1", "master", `{"role":"master","action":"supervise"}`, "inst")
+	model := "seed"
+	store.CreateInstance("inst", "task-1", "master", nil, &model, 0, 1)
+	instanceID := "inst"
+	store.RecordOperationIntent(operationID, "task-1", "master", &instanceID, 1, "{}", 0, "")
+	// The query reads settled_at, not state: RecordOperationIntent already leaves the
+	// operation unsettled, and the terminal case settles it the way a finished turn
+	// does.
+	_ = operationState
 	if settled {
-		settledAt = NowMillis()
+		store.MarkOperationSucceeded(operationID, "{}", nil, NowMillis())
 	}
-	exec(`INSERT INTO nodes(task_id,id,spec) VALUES('task-1','node','{"role":"implementer","action":"implement"}')`)
-	exec(`INSERT INTO instances(id,task_id,node_id,model) VALUES('inst','task-1','node','m')`)
-	exec(`INSERT INTO operations(id,task_id,node_id,instance_id,generation,spec,state,reserved,worker_active,dispatched_at,settled_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		operationID, "task-1", "node", "inst", 1, "{}", operationState, 0, 0, NowMillis(), settledAt)
+	accumulated := ""
 	for index, delta := range deltas {
+		accumulated += delta
 		PublishConversationDelta(store, PiAdapterConversationDelta{
 			TaskId: "task-1", ConversationId: conversationID, OperationId: operationID,
 			EntryId: "entry-1", PartId: "0", Ordinal: index,
-			Delta: delta, Text: joinDeltas(deltas[:index+1]), Length: runeLen(joinDeltas(deltas[:index+1])),
+			Delta: delta, Text: accumulated, Length: runeLen(accumulated),
 		})
 	}
 	return store, conversationID
@@ -118,8 +117,8 @@ func TestAConversationWithoutStreamsAnswersNothing(t *testing.T) {
 func TestStreamsFromTwoTurnsStayApart(t *testing.T) {
 	store, conversationID := streamFixture(t, "not_sent", false, []string{"甲"})
 	second := newUUID()
-	kernelExec(store.Db, `INSERT INTO operations(id,task_id,node_id,instance_id,generation,spec,state,reserved,worker_active,dispatched_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`, second, "task-1", "node", "inst", 1, "{}", "not_sent", 0, 0, NowMillis())
+	secondInstance := "inst"
+	store.RecordOperationIntent(second, "task-1", "master", &secondInstance, 1, "{}", 0, "")
 	PublishConversationDelta(store, PiAdapterConversationDelta{
 		TaskId: "task-1", ConversationId: conversationID, OperationId: second,
 		EntryId: "entry-1", PartId: "0", Ordinal: 0, Delta: "乙", Text: "乙", Length: 1,
@@ -145,7 +144,7 @@ func TestATerminalTurnLeavesNoStreamBehind(t *testing.T) {
 			store.MarkOperationSucceeded(operationID, "{}", nil, NowMillis())
 		}},
 		{name: "abandoned", run: func(store *TaskStore, operationID string) {
-			kernelExec(store.Db, "UPDATE operations SET state='unknown' WHERE id=?", operationID)
+			store.MarkOperationUnknown(operationID, 0)
 			if !store.AbandonOperation(operationID, NowMillis()) {
 				t.Fatalf("abandon was refused")
 			}
