@@ -1,6 +1,8 @@
 package main
 
 import (
+	"sync"
+
 	"github.com/egoist/mygo/ui"
 	"graph/app/gwui/palette"
 	gwtheme "graph/app/gwui/theme"
@@ -48,6 +50,35 @@ func userBubble(t gwtheme.Tokens) ui.Color {
 	return palette.Blue100.Color().Mix(palette.White.Color(), 0.45)
 }
 
+// applyTheme draws with the mode the user chose. Before the choice existed the
+// window followed the appearance; system mode keeps exactly that, so a config
+// written by an earlier build draws the same thing it always did.
 func applyTheme(c *ui.Context) {
-	gwtheme.Apply(c, gwtheme.FromAppearance(c.Theme().Dark))
+	gwtheme.Apply(c, themeTokensFor(chosenThemeMode(), c.Theme().Dark))
 }
+
+// chosenThemeMode reads the stored mode. The settings state owns the choice; a
+// window that has not opened settings yet still has to draw, so the stored value is
+// read here rather than only when the settings page renders.
+func chosenThemeMode() themeMode {
+	shellThemeMu.Lock()
+	defer shellThemeMu.Unlock()
+	if shellTheme != "" {
+		return shellTheme
+	}
+	return themeSystem
+}
+
+func rememberThemeMode(mode themeMode) {
+	shellThemeMu.Lock()
+	shellTheme = mode
+	shellThemeMu.Unlock()
+}
+
+// The window draws from applyTheme, which has no settings page in scope. The chosen
+// mode therefore lives beside it, set whenever a mode is chosen or adopted from the
+// stored config.
+var (
+	shellThemeMu sync.Mutex
+	shellTheme   themeMode
+)

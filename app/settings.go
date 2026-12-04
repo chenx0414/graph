@@ -110,11 +110,21 @@ type settingsState struct {
 	createRoot    string
 	createName    string
 	reported      string
+	themeMode     themeMode
+	// saveTheme writes the config document. It is a field so a test can drive the
+	// refusal path without a console, and so the window switch and the store stay
+	// one behaviour with one failure story.
+	saveTheme func(body []byte) error
 }
 
 func newSettingsState(address, token string) *settingsState {
 	claimShellOwner()
-	return &settingsState{api: newAPIClient(address, token), status: "正在读取设置…"}
+	state := &settingsState{api: newAPIClient(address, token), status: "正在读取设置…", themeMode: themeSystem}
+	state.saveTheme = func(body []byte) error {
+		_, err := state.api.post("/api/config", json.RawMessage(body))
+		return err
+	}
+	return state
 }
 
 func (s *settingsState) load() {
@@ -149,6 +159,7 @@ func (s *settingsState) applySettings(startup []byte, startupErr error, settings
 				s.revision = envelope.Revision
 				s.autoUpdate, _ = shaped["piExtensionAutoUpdate"].(bool)
 				s.rows.autoUpdate = s.autoUpdate
+				s.adoptThemeFromDocument()
 			}
 		}
 	}
@@ -241,6 +252,11 @@ func (s *settingsState) view(ctx *ui.Context) {
 					})
 				})
 			}
+			rows = append(rows, func() {
+				s.settingRow(ctx, "外观", "跟随系统，或固定用浅色、深色", func() {
+					s.themeChoice(ctx)
+				})
+			})
 			rows = append(rows, func() {
 				s.settingRow(ctx, "扩展自动更新", "Pi 扩展有新版本时自动更新", func() {
 					s.autoUpdateSwitch(ctx)
