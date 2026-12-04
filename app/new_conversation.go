@@ -52,14 +52,19 @@ func (s *shellState) sendFromDraft(chat *chatState, text string) {
 		onUI(s.window, func() { chat.failUser("新建对话失败：daemon 没有返回会话 id") })
 		return
 	}
-	state := s.adoptCreatedConversation(created.ConversationID)
-	// The first message travelled with the create, so it is read back from the
-	// conversation instead of being sent a second time.
-	state.draft = ""
-	state.focusComposer = true
-	state.status = ""
-	s.frame()
-	go state.refreshAfterCreate()
+	// The create ran on a background goroutine; what it produced is shell state the
+	// window renders. Installing it on the UI thread is what keeps a render from
+	// reading activeID and the sidebar rows while they are half swapped.
+	onUI(s.window, func() {
+		state := s.adoptCreatedConversation(created.ConversationID)
+		// The first message travelled with the create, so it is read back from the
+		// conversation instead of being sent a second time.
+		state.draft = ""
+		state.focusComposer = true
+		state.status = ""
+		s.frame()
+		go state.refreshAfterCreate()
+	})
 }
 
 // adoptCreatedConversation replaces the draft scope with the conversation the
