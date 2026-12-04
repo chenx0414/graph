@@ -2,6 +2,7 @@ package graph
 
 import (
 	"strings"
+	"sync"
 
 	"fmt"
 	"strconv"
@@ -45,7 +46,14 @@ func (live *piAdapterLiveTurn) nextOrdinal() int {
 	return live.ordinal
 }
 
+// graph: temporary diagnostic - remove once the write path is confirmed on a real instance.
+var streamDiag sync.Once
+
 func (live *piAdapterLiveTurn) flushPart(part *piAdapterPart, force bool) {
+	streamDiag.Do(func() {
+		fmt.Printf("[stream-diag] flushPart conversation=%v buffer=%d force=%v ordinal=%d\n",
+			live.conversation != nil, len(part.buffer), force, part.ordinal)
+	})
 	if live.conversation == nil || part.buffer == "" {
 		return
 	}
@@ -138,10 +146,9 @@ func (live *piAdapterLiveTurn) handle(event map[string]any) {
 				}
 			}
 		}
-		if !live.persistEntries {
-			live.flushDeltas(true)
-			live.currentEntryId = ""
-		}
+		// graph: flush on message end for a chat too - the deltas exist only for the case with a conversation.
+		live.flushDeltas(true)
+		live.currentEntryId = ""
 		return
 	case "tool_execution_start":
 		toolName, _ := event["toolName"].(string)
