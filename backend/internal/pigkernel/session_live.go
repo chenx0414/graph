@@ -40,7 +40,9 @@ func liveShapeOf(state *harness.LiveState) liveShape {
 		shape.turns = state.Run.Turns
 	}
 	if state.Generation != nil && state.Generation.Message != nil {
+		liveDiag("gen content blocks=%d", len(state.Generation.Message.Content))
 		for _, block := range state.Generation.Message.Content {
+			liveDiag("gen block type=%T", block)
 			switch block := block.(type) {
 			case ai.TextContent:
 				shape.text += block.Text
