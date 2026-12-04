@@ -1,10 +1,4 @@
 {
   "version": 1,
-  "reds": [
-    {
-      "file": "server_graph_verification_test.go",
-      "pattern": "no settled operation carried the receipt within",
-      "why": "The check an acceptance baseline runs is `sh verify.sh` through /bin/bash in a git worktree checkout. On the GitHub runner that command intermittently answers with an empty stdout while the operation still settles with verdict=failed, so findVerificationBaseline finds no receipt and the baseline reads nil. Measured: the same commit passes and fails across runs (a9d7dd27 and cdefa7bd green, 7a71435a red), and the sibling test TestHostCommandRunsTheProcessWithoutNodeInTheMiddle fails the same way on the same runner, so this is the runner's command execution, not the check. Never reproduced on this machine: 12 cores loaded, GOMAXPROCS=2, and the shard-2/4 pattern all pass locally. Drop this entry once a run shows a receipt on the runner."
-    }
-  ]
+  "reds": []
 }
