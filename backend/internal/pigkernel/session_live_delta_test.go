@@ -107,3 +107,22 @@ func TestTheWalkSamplesAsOftenAsTheKernelCommits(t *testing.T) {
 // harnessPartialInterval is the kernel's own default for committing a partial: the
 // value Settings.Progress.PartialIntervalMs holds when a session sets no override.
 const harnessPartialInterval = 100 * time.Millisecond
+
+// A message_update has to carry the message it updates: the readers of the event take
+// the reply text from message.content, so an event with only the delta reaches them and
+// writes nothing.
+func TestAMessageUpdateCarriesTheTextItReports(t *testing.T) {
+	previous := liveShapeOf(generationState(""))
+	next := liveShapeOf(generationState("第一段。"))
+	reports := diffLive(previous, next)
+	if len(reports) == 0 || reports[0]["type"] != "message_update" {
+		t.Fatalf("the growth reported %v", reports)
+	}
+	message, _ := reports[0]["message"].(map[string]any)
+	if message == nil {
+		t.Fatal("the message_update carries no message, so a reader has no text to store")
+	}
+	if got := kernelText(message["content"]); got != "第一段。" {
+		t.Fatalf("the message_update carries %q, want the text it reports %q", got, "第一段。")
+	}
+}

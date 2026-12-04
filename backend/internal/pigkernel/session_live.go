@@ -68,6 +68,10 @@ func diffLive(previous, next liveShape) []map[string]any {
 	if delta, ok := grownText(previous.text, next.text); ok {
 		reports = append(reports, map[string]any{
 			"type": "message_update",
+			"message": map[string]any{
+				"role":    "assistant",
+				"content": []any{map[string]any{"type": "text", "text": next.text}},
+			},
 			"assistantMessageEvent": map[string]any{
 				"type": "text_delta", "contentIndex": float64(0), "delta": delta,
 			},
