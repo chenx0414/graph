@@ -466,7 +466,15 @@ func (c *chatState) composer(ctx *ui.Context) {
 			if strings.Contains(c.draft, "$") {
 				c.ensureComposerSkills()
 			}
-			field := kit.TextArea(ctx, &c.draft, kit.InputOpts{Placeholder: c.composerPlaceholder(), Bare: true})
+			// The hint rotates, so the composer asks for the frame that shows the next
+			// one, once per hint rather than every frame: a wake re-registered on every
+			// render would keep the window repainting for as long as it is open.
+			c.composerPlacedAt(ctx.Now())
+			if !c.hintWokeAt.Equal(c.hintWakeAt) {
+				c.hintWokeAt = c.hintWakeAt
+				ctx.After(c.hintWakeAt.Sub(ctx.Now()))
+			}
+			field := kit.TextArea(ctx, &c.draft, kit.InputOpts{Placeholder: c.composerPlaceholderAt(ctx.Now()), Bare: true})
 			field.Label("消息").FillWidth().PaddingX(th.Space(0.5)).Lines(2, 6)
 			field.OnPaste(func(text string) bool { return c.handleComposerPaste(ctx, text) })
 			field.TextRanges(composerTextRanges(composerTokens(c.draft, c.composerSkillNames()))...)
@@ -510,8 +518,47 @@ func (c *chatState) composer(ctx *ui.Context) {
 	})
 }
 
+// composerHints are the lines the empty composer rotates through. Each one names a
+// thing the composer can actually do, so the rotation teaches the field rather than
+// decorating it.
+var composerHints = []string{
+	"想问什么？  @ 文件，$ 技能，/ 命令",
+	"输入 @ 可以从项目里挑一个文件",
+	"输入 $ 可以点名一个技能",
+	"输入 / 可以调用一条命令",
+	"Enter 发送，Shift+Enter 换行",
+}
+
+// composerHintEvery is how long one hint holds. Long enough to read a short line,
+// short enough that a second visit to an empty composer shows a different one.
+const composerHintEvery = 8 * time.Second
+
+// composerHintClock is the moment the rotation reads. It is one function so a test
+// can state the moment instead of waiting for it.
+var composerHintClock = func() time.Time { return time.Now() }
+
+// composerPlaceholderAt is the hint showing at a given moment. It is a pure function
+// of the moment, so a redraw inside one turn cannot change it.
+func (c *chatState) composerPlaceholderAt(at time.Time) string {
+	if len(composerHints) == 0 {
+		return ""
+	}
+	index := int(at.UnixNano()/int64(composerHintEvery)) % len(composerHints)
+	if index < 0 {
+		index += len(composerHints)
+	}
+	return composerHints[index]
+}
+
 func (c *chatState) composerPlaceholder() string {
-	return "想问什么？  @ 文件，$ 技能，/ 命令"
+	return c.composerPlaceholderAt(composerHintClock())
+}
+
+// composerPlacedAt records when the composer was drawn and asks the window for the
+// frame that shows the next hint. Without the wake the rotation would only advance
+// when something else repainted the window.
+func (c *chatState) composerPlacedAt(at time.Time) {
+	c.hintWakeAt = at.Truncate(composerHintEvery).Add(composerHintEvery)
 }
 
 // failUser reports something the user did or must decide: a rejected send, a failed confirm.

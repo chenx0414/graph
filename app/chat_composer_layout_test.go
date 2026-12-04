@@ -40,8 +40,10 @@ func TestAFailedOlderReadReadsBesideTheChatNotInTheComposer(t *testing.T) {
 	if !ok {
 		t.Fatalf("the composer is on screen, texts %q", tester.Texts())
 	}
-	if !strings.HasPrefix(quiet.Placeholder, "想问什么") {
-		t.Fatalf("a quiet chat shows its prompt hint, got %q", quiet.Placeholder)
+	// The hint rotates, so the assertion is that a hint is showing, not which one:
+	// pinning the wording here would make every new hint a test failure.
+	if !composerHintIsKnown(quiet.Placeholder) {
+		t.Fatalf("a quiet chat shows one of the rotating prompt hints, got %q", quiet.Placeholder)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/conversations/c1/history") {
@@ -76,8 +78,8 @@ func TestAFailedOlderReadReadsBesideTheChatNotInTheComposer(t *testing.T) {
 	if !ok {
 		t.Fatalf("the composer is on screen, texts %q", tester.Texts())
 	}
-	if access.Placeholder != "想问什么？  @ 文件，$ 技能，/ 命令" {
-		t.Fatalf("the failure leaves the prompt hint alone, got %q", access.Placeholder)
+	if !composerHintIsKnown(access.Placeholder) {
+		t.Fatalf("the failure leaves a prompt hint showing, got %q", access.Placeholder)
 	}
 }
 
@@ -127,7 +129,17 @@ func TestAFailureStaysVisibleWhileTheComposerHoldsADraft(t *testing.T) {
 	if !ok {
 		t.Fatalf("the composer is on screen, texts %q", tester.Texts())
 	}
-	if field.Placeholder != "想问什么？  @ 文件，$ 技能，/ 命令" {
-		t.Fatalf("the placeholder keeps the prompt hint, got %q", field.Placeholder)
+	if !composerHintIsKnown(field.Placeholder) {
+		t.Fatalf("the placeholder keeps a prompt hint, got %q", field.Placeholder)
 	}
+}
+
+// composerHintIsKnown reports whether a placeholder is one the rotation can show.
+func composerHintIsKnown(placeholder string) bool {
+	for _, hint := range composerHints {
+		if hint == placeholder {
+			return true
+		}
+	}
+	return false
 }

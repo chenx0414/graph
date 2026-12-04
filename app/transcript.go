@@ -260,9 +260,15 @@ type chatState struct {
 	// streaming, keyed by message ID, so a settled answer freezes instead of
 	// resetting.
 	answerClocks map[string]int64
-	messages     []transcriptMessage
-	list         ui.ListState
-	md           markdown.Options
+	// hintWakeAt is the moment the composer asked the window to wake for the next
+	// hint, so a test can see the rotation scheduled itself.
+	hintWakeAt time.Time
+	// hintWokeAt is the wake already asked for, so one hint is not asked for twice.
+	hintWokeAt time.Time
+
+	messages []transcriptMessage
+	list     ui.ListState
+	md       markdown.Options
 }
 
 func newChatState(address, token string) *chatState {
