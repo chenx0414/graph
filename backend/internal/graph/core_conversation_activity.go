@@ -47,10 +47,11 @@ func ClearConversationStream(store *TaskStore, operationId string) {
 	kernelExec(store.Db, "DELETE FROM conversation_streams WHERE operation_id=?", operationId)
 }
 
+// graph: filter on the row, not the operation state - a streaming turn is not_sent, so the old intent/dispatched filter answered nothing for a reply's whole life.
 func ConversationStreams(store *TaskStore, conversationId string) []ConversationStream {
 	rows := kernelRows(store.Db, `SELECT s.* FROM conversation_streams s
     JOIN operations o ON o.id=s.operation_id
-    WHERE s.conversation_id=? AND o.state IN ('intent','dispatched')
+    WHERE s.conversation_id=? AND o.settled_at IS NULL
     ORDER BY s.ordinal, s.updated_at`, conversationId)
 	streams := make([]ConversationStream, 0, len(rows))
 	for _, row := range rows {

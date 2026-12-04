@@ -48,11 +48,16 @@ func (s *TaskStore) AbandonOperation(operationID string, at int64) bool {
 	changes, _ := g5Exec(s.DB, `UPDATE operations
  SET state='abandoned',worker_active=0,waiting_slot=0,reserved=0,settled_at=COALESCE(settled_at,?)
  WHERE id=? AND state='unknown' AND worker_active=0`, at, operationID)
-	return changes == 1
+	if changes != 1 {
+		return false
+	}
+	ClearConversationStream(s, operationID)
+	return true
 }
 
 func (s *TaskStore) MarkOperationSucceeded(operationID, result string, usage any, at int64) {
 	kernelExec(s.DB, "UPDATE operations SET state='succeeded',worker_active=0,result=?,usage=?,settled_at=COALESCE(settled_at,?) WHERE id=?", result, usage, at, operationID)
+	ClearConversationStream(s, operationID)
 }
 
 func (s *TaskStore) SetOperationWorker(operationID string, active int) {
