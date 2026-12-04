@@ -115,6 +115,9 @@ type settingsState struct {
 	// refusal path without a console, and so the window switch and the store stay
 	// one behaviour with one failure story.
 	saveTheme func(body []byte) error
+	// reload re-reads the console's state after a write. It is a field so a test can
+	// stand in for a console it does not run.
+	reload func()
 }
 
 func newSettingsState(address, token string) *settingsState {

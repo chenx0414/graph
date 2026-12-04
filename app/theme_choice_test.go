@@ -166,3 +166,58 @@ func TestTheStoredThemeIsWhatTheNextLaunchReads(t *testing.T) {
 		t.Fatalf("the next launch read %q, want dark", next.themeMode)
 	}
 }
+
+// Every write bumps the config revision, and the next write must carry the new one.
+// Without this the second theme change is refused as a stale write: the window looks
+// like it switched, and the file keeps the first choice.
+func TestASecondThemeChangeWritesAgainWithTheNewRevision(t *testing.T) {
+	type write struct {
+		theme    string
+		revision int
+	}
+	writes := []write{}
+	consoleRevision := 3
+	consoleDocument := json.RawMessage(`{"theme":"system"}`)
+	state := newSettingsState("http://127.0.0.1:1", "token")
+	state.document = consoleDocument
+	state.revision = consoleRevision
+	// load() talks to a console this test does not run, so it is replaced by reading
+	// the same fields the fake console keeps.
+	state.reload = func() {
+		state.revision = consoleRevision
+		state.document = consoleDocument
+	}
+	state.saveTheme = func(body []byte) error {
+		var envelope struct {
+			ExpectedRevision int             `json:"expectedRevision"`
+			Document         json.RawMessage `json:"document"`
+		}
+		if err := json.Unmarshal(body, &envelope); err != nil {
+			return err
+		}
+		var document map[string]any
+		if err := json.Unmarshal(envelope.Document, &document); err != nil {
+			return err
+		}
+		theme, _ := document[themeConfigKey].(string)
+		writes = append(writes, write{theme: theme, revision: envelope.ExpectedRevision})
+		// The console bumped its revision by writing. load() is what brings it back
+		// into the settings state, so the fake console keeps it where load() reads.
+		consoleRevision = envelope.ExpectedRevision + 1
+		consoleDocument = envelope.Document
+		return nil
+	}
+
+	state.chooseThemeMode(themeLight)
+	state.chooseThemeMode(themeDark)
+
+	if len(writes) != 2 {
+		t.Fatalf("two choices made %d writes", len(writes))
+	}
+	if writes[0].revision != 3 || writes[0].theme != string(themeLight) {
+		t.Fatalf("first write = %+v, want light at revision 3", writes[0])
+	}
+	if writes[1].revision != 4 || writes[1].theme != string(themeDark) {
+		t.Fatalf("second write = %+v, want dark at revision 4: the first write's revision was not adopted", writes[1])
+	}
+}

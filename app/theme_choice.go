@@ -102,6 +102,14 @@ func (s *settingsState) chooseThemeMode(mode themeMode) {
 		return
 	}
 	s.status = ""
+	// The write bumped the config revision. Reading it back is what lets the next
+	// change carry the revision the console now holds; without it every change after
+	// the first is refused as a stale write and the file keeps the first choice.
+	if s.reload != nil {
+		s.reload()
+	} else {
+		s.load()
+	}
 	s.frame()
 }
 
