@@ -3,9 +3,11 @@ package pigkernel
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MichaelKinsy/PiG/ai"
@@ -146,6 +148,7 @@ func finishedCompactions(previous, next liveShape) []string {
 }
 
 func (session *Session) watchLive(ctx context.Context) func() {
+	liveDiag("watchLive OnEvent_nil=%v conversation_nil=%v", session.OnEvent == nil, session.conversation == nil)
 	if session.OnEvent == nil {
 		return func() {}
 	}
@@ -196,16 +199,19 @@ func (walk *liveWalk) seed(ctx context.Context) bool {
 	defer walk.mutex.Unlock()
 	session := walk.session
 	if session.conversation == nil {
+		liveDiag("seed refused: conversation_nil")
 		return false
 	}
 	page, err := session.conversation.Entries(ctx, durable.EntryQuery{}, 1, nil)
 	if err != nil {
+		liveDiag("seed refused: entries err=%v", err)
 		return false
 	}
 	if len(page.Items) > 0 {
 		walk.seen.lastEntry = page.Items[0].Id
 	}
 	walk.seeded = true
+	liveDiag("seed ok lastEntry=%d", walk.seen.lastEntry)
 	return true
 }
 
@@ -224,9 +230,17 @@ func (walk *liveWalk) poll(ctx context.Context) {
 	}
 	previous := walk.seen
 	next := previous
-	if session.kernel != nil {
-		if state, err := durable.Snapshot(ctx, session.kernel.Harness(), harness.LiveDoc, session.conversation.Id()); err == nil {
+	if session.kernel == nil {
+		liveDiag("poll: kernel_nil")
+	} else {
+		state, err := durable.Snapshot(ctx, session.kernel.Harness(), harness.LiveDoc, session.conversation.Id())
+		if err != nil {
+			liveDiag("poll: snapshot err=%v", err)
+		} else if state == nil {
+			liveDiag("poll: snapshot nil")
+		} else {
 			next = liveShapeOf(state)
+			liveDiag("poll: text=%d->%d busy=%v gen=%v", len(previous.text), len(next.text), next.busy, state.Generation != nil)
 		}
 	}
 	for _, report := range diffLive(previous, next) {
@@ -327,4 +341,18 @@ func (session *Session) publishEntries(ctx context.Context, seen *liveShape) {
 		}
 	}
 
+}
+
+// graph: temporary diagnostic - remove once the chat stream is confirmed on a real instance.
+const liveDiagBuild = "c919178d+diag1"
+
+var liveDiagCount atomic.Int64
+
+// graph: temporary diagnostic - remove once the chat stream is confirmed on a real instance.
+func liveDiag(format string, args ...any) {
+	n := liveDiagCount.Add(1)
+	if n > 400 {
+		return
+	}
+	fmt.Printf("[live-diag %s #%d] %s\n", liveDiagBuild, n, fmt.Sprintf(format, args...))
 }
