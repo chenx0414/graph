@@ -84,6 +84,17 @@ func (state *kernelGraphLaneState) host(graphId, nodeId string, config any, revi
 	nodeChannel := func(raw any, hostSignal *AbortSignal, streamOptions WorkerModelOptions) (*kernelGraphLaneNodeChannel, error) {
 		return state.modelChannel(graphId, nodeId, session, model, purpose, raw, hostSignal, streamOptions)
 	}
+	operationId := ""
+	if execution := state.options.Kernel.RunningExecution(graphId, nodeId); execution != nil {
+		operationId = execution.Id
+	}
+	conversationWriter := newConversationDeltaWriter(state.options.Kernel.Store, graphId, nodeId, operationId,
+		ConversationForTask(state.options.Kernel.Store, graphId))
+	if conversationWriter == nil {
+		state.options.Kernel.Store.Event(graphId, "conversation.stream_unavailable", map[string]any{
+			"nodeId": nodeId, "operationId": operationId, "reason": "the task has no conversation to stream into",
+		})
+	}
 	residentOptions := kernelGraphLaneNodeChannels{
 		OnTelemetry: func(call PiAdapterToolCall) {
 			defer func() { _ = recover() }()
@@ -135,12 +146,15 @@ func (state *kernelGraphLaneState) host(graphId, nodeId string, config any, revi
 					tools = kernelGraphLaneJSON(data["tools"])
 				}
 				state.options.Kernel.RecordPrompt(graphId, nodeId, rsiStringValue(executionID), rsiText(data["systemPrompt"]), tools)
+			case "message_update":
+				conversationWriter.HandleEvent(data)
 			case "message_end":
 				message, _ := data["message"].(map[string]any)
 				if message == nil || rsiText(message["role"]) != "assistant" {
 					break
 				}
 				text := kernelGraphLaneMessageText(message["content"])
+				conversationWriter.Finish(text)
 				if text != "" {
 					AppendNodeEntry(state.options.Kernel.Store, NodeEntryInput{
 						TaskID: graphId, NodeID: nodeId, OperationID: rsiStringValue(executionID),

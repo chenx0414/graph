@@ -45,21 +45,10 @@ func (live *piAdapterLiveTurn) nextOrdinal() int {
 }
 
 func (live *piAdapterLiveTurn) flushPart(part *piAdapterPart, force bool) {
-	if live.conversation == nil || part.buffer == "" {
+	if live.conversation == nil {
 		return
 	}
-	now := NowMillis()
-	if !force && now-part.lastFlush < CONVERSATION_DELTA_FLUSH_MS {
-		return
-	}
-	text := part.buffer
-	part.buffer = ""
-	part.lastFlush = now
-	PublishConversationDelta(live.store, PiAdapterConversationDelta{
-		TaskId: live.operation.TaskId, ConversationId: live.conversation.Id, OperationId: live.operation.Id,
-		EntryId: part.entryId, PartId: part.partId, Ordinal: part.ordinal, Delta: text,
-		Text: part.text, Length: len([]rune(part.text)),
-	})
+	publishConversationPart(live.store, live.operation.TaskId, live.conversation.Id, live.operation.Id, part, force)
 }
 
 func (live *piAdapterLiveTurn) flushDeltas(force bool) {
@@ -68,17 +57,11 @@ func (live *piAdapterLiveTurn) flushDeltas(force bool) {
 	}
 }
 
-// graph: whatever arrived after the walk's last sample never reached the reader, so the message that ends the turn owes it the rest.
 func (live *piAdapterLiveTurn) topUpStream(text string) {
-	if live.conversation == nil || text == "" {
+	if live.conversation == nil {
 		return
 	}
-	part := live.livePart(0)
-	if !strings.HasPrefix(text, part.text) || len(text) == len(part.text) {
-		return
-	}
-	part.buffer += text[len(part.text):]
-	part.text = text
+	topUpPart(live.livePart(0), text)
 }
 
 func (live *piAdapterLiveTurn) livePart(contentIndex int) *piAdapterPart {
