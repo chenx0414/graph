@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
 type Step struct {
@@ -18,6 +19,16 @@ type Step struct {
 type Script struct {
 	Steps []Step `json:"steps"`
 	Final string `json:"final"`
+	// ChunkEvery splits Final into pieces of this many runes, one SSE chunk each, so
+	// a test can watch a reply arrive instead of only its last state. 0 sends the
+	// whole text in one chunk, which is what a fast provider does.
+	ChunkEvery int `json:"chunkEvery"`
+	// ChunkDelayMs waits this long between chunks: the interval a slow provider
+	// takes, and the one a reader should see as text appearing piece by piece.
+	ChunkDelayMs int `json:"chunkDelayMs"`
+	// FirstTokenDelayMs waits before the first chunk, the slow first token that
+	// leaves a reader looking at an empty reply.
+	FirstTokenDelayMs int `json:"firstTokenDelayMs"`
 }
 
 type chatMessage struct {
@@ -130,11 +141,53 @@ func (p *Provider) handle(writer http.ResponseWriter, request *http.Request) {
 
 	writer.Header().Set("content-type", "text/event-stream")
 	writer.WriteHeader(http.StatusOK)
-	first, _ := json.Marshal(map[string]any{
-		"id": "seed", "object": "chat.completion.chunk", "created": 1, "model": "seed",
-		"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": nil}},
-	})
-	_, _ = writer.Write([]byte("data: " + string(first) + "\n\n"))
+
+	p.mu.Lock()
+	script := p.script
+	p.mu.Unlock()
+
+	// A provider that answers in pieces is the one a reader watches arrive. The
+	// script decides the pieces and the wait between them; with neither set this
+	// stays the single chunk it always sent.
+	pieces := []string{}
+	if step == nil && script.ChunkEvery > 0 {
+		runes := []rune(text)
+		for start := 0; start < len(runes); start += script.ChunkEvery {
+			end := start + script.ChunkEvery
+			if end > len(runes) {
+				end = len(runes)
+			}
+			pieces = append(pieces, string(runes[start:end]))
+		}
+	}
+	if script.FirstTokenDelayMs > 0 && len(pieces) > 0 {
+		time.Sleep(time.Duration(script.FirstTokenDelayMs) * time.Millisecond)
+	}
+	writeDelta := func(content string) {
+		payload := map[string]any{"role": "assistant", "content": content}
+		frame, _ := json.Marshal(map[string]any{
+			"id": "seed", "object": "chat.completion.chunk", "created": 1, "model": "seed",
+			"choices": []map[string]any{{"index": 0, "delta": payload, "finish_reason": nil}},
+		})
+		_, _ = writer.Write([]byte("data: " + string(frame) + "\n\n"))
+		if flush, ok := writer.(http.Flusher); ok {
+			flush.Flush()
+		}
+	}
+	if len(pieces) > 0 {
+		for index, piece := range pieces {
+			if index > 0 && script.ChunkDelayMs > 0 {
+				time.Sleep(time.Duration(script.ChunkDelayMs) * time.Millisecond)
+			}
+			writeDelta(piece)
+		}
+	} else {
+		first, _ := json.Marshal(map[string]any{
+			"id": "seed", "object": "chat.completion.chunk", "created": 1, "model": "seed",
+			"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": nil}},
+		})
+		_, _ = writer.Write([]byte("data: " + string(first) + "\n\n"))
+	}
 	last, _ := json.Marshal(map[string]any{
 		"id":      "seed",
 		"choices": []map[string]any{{"index": 0, "delta": map[string]any{}, "finish_reason": finishReason}},

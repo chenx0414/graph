@@ -223,6 +223,7 @@ func launchCommand(p paths, args []string) int {
 		Timeout: time.Duration(flags.number("timeout", 20)) * time.Second,
 		DryRun:  flags.has("dry-run"),
 		Seed:    flags.has("seed"),
+		SeedArgs: seedStreamArgs(flags),
 	}
 	result, err := launch(p, options)
 	if err != nil {
@@ -424,4 +425,16 @@ func tailTexts(texts []string, limit int) []string {
 		return texts
 	}
 	return texts[len(texts)-limit:]
+}
+
+// seedStreamArgs turns the streaming flags into `seed serve` arguments. They are one
+// list so a test asks for a reply in pieces the same way a person would.
+func seedStreamArgs(flags flags) []string {
+	out := []string{}
+	for _, name := range []string{"chunk-every", "chunk-delay-ms", "first-token-delay-ms"} {
+		if value := flags.value(name, ""); value != "" {
+			out = append(out, "--"+name, value)
+		}
+	}
+	return out
 }

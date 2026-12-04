@@ -2,3 +2,5 @@
 .scratch/
 .pstack/
 .DS_Store
+# A build of the CLI lands beside its sources when go build runs there.
+cmd/verify-graph/verify-graph

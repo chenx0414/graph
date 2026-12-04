@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -55,7 +56,12 @@ func seedCommand(p paths, args []string) int {
 	if final == "" {
 		final = "已就绪。这条回答来自验证用的替身模型，不消耗真实额度。"
 	}
-	provider, err := seed.StartProvider(seed.Script{Final: final})
+	chunkEvery, _ := strconv.Atoi(flags.value("chunk-every", "0"))
+	chunkDelay, _ := strconv.Atoi(flags.value("chunk-delay-ms", "0"))
+	firstTokenDelay, _ := strconv.Atoi(flags.value("first-token-delay-ms", "0"))
+	provider, err := seed.StartProvider(seed.Script{
+		Final: final, ChunkEvery: chunkEvery, ChunkDelayMs: chunkDelay, FirstTokenDelayMs: firstTokenDelay,
+	})
 	if err != nil {
 		return failEnvelope("seed", "seed", codeDaemonDown, "cannot start the stub model: "+err.Error(),
 			"check that loopback ports are available on this machine").print()
@@ -90,7 +96,10 @@ func seedCommand(p paths, args []string) int {
 	return code
 }
 
-func startSeed(p paths, meta runMeta) (seedRecord, error) {
+// startSeed launches the stub model. Extra arguments reach `seed serve`, so a
+// journey that needs a reply arriving in pieces can ask for them without a second
+// code path.
+func startSeed(p paths, meta runMeta, extra ...string) (seedRecord, error) {
 	if record, ok := readSeedRecord(meta); ok && alive(record.PID) && (record.Start == "" || lstart(record.PID) == record.Start) {
 		return record, nil
 	}
@@ -105,8 +114,8 @@ func startSeed(p paths, meta runMeta) (seedRecord, error) {
 	}
 	defer logFile.Close()
 	_ = os.Remove(seedRecordPath(meta))
-	command := exec.Command(binary, "seed", "serve",
-		"--record", seedRecordPath(meta), "--log", logPath)
+	command := exec.Command(binary, append([]string{"seed", "serve",
+		"--record", seedRecordPath(meta), "--log", logPath}, extra...)...)
 	command.Dir = p.Verification
 	command.Stdout = logFile
 	command.Stderr = logFile

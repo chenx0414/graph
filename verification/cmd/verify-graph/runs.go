@@ -204,6 +204,9 @@ type launchOptions struct {
 	Timeout time.Duration
 	DryRun  bool
 	Seed    bool
+	// SeedArgs reach `seed serve`: the stub can answer in pieces with a delay
+	// between them, which is what a streaming test needs.
+	SeedArgs []string
 }
 
 func ensureDaemonBinary(p paths) (string, error) {
@@ -257,7 +260,7 @@ func launch(p paths, options launchOptions) (envelope, error) {
 	}
 	seeded := seedRecord{}
 	if options.Seed {
-		record, seedErr := startSeed(p, meta)
+		record, seedErr := startSeed(p, meta, options.SeedArgs...)
 		if seedErr != nil {
 			return failEnvelope("launch", "api", codeDaemonDown, seedErr.Error(),
 				"the stub model must answer before the daemon can dispatch; check verification/.run logs"), nil
