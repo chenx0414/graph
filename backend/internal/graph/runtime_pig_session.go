@@ -81,7 +81,7 @@ func pigSessionStream(options pigSessionOpenOptions) PromptStreamFunc {
 
 func openAgentSession(database string, options pigSessionOpenOptions) (*pigkernel.Session, error) {
 	session, err := openPigSession(context.Background(), database, options.Request, options.Codemode,
-		pigProviderBridge(pigSessionStream(options), options.Request.Model, options.ProviderOptions),
+		pigProviderBridge(pigSessionStream(options), options.Request.Model, options.ProviderOptions, options.OnEvent),
 		options.Tools, options.OnEvent, options.OnToolCall)
 	if err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func openPigSession(ctx context.Context, database string, request AgentSessionRe
 	return pigkernel.OpenSession(ctx, options)
 }
 
-func pigProviderBridge(stream PromptStreamFunc, model any, options func(map[string]any) map[string]any) pigkernel.ProviderBridge {
+func pigProviderBridge(stream PromptStreamFunc, model any, options func(map[string]any) map[string]any, onEvent func(map[string]any)) pigkernel.ProviderBridge {
 	return pigkernel.ProviderBridge{
 		Stream: func(ctx context.Context, transcript []map[string]any, kernelOptions map[string]any) (pigkernel.EventStream, error) {
 			messages := make([]any, 0, len(transcript))
@@ -169,7 +169,11 @@ func pigProviderBridge(stream PromptStreamFunc, model any, options func(map[stri
 				}
 				effective["abort"] = ctx.Done()
 			}
-			return stream(model, context, effective)
+			source, err := stream(model, context, effective)
+			if err != nil {
+				return nil, err
+			}
+			return &reportingProviderStream{inner: source, report: reportProviderDelta(onEvent)}, nil
 		},
 	}
 }

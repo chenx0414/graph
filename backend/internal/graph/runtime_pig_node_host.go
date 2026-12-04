@@ -87,7 +87,6 @@ func (host *PigNodeHost) Turn(text string) TurnReport {
 	if host.options.RequestId != nil {
 		request.InputRequestId = host.options.RequestId()
 	}
-	println("[node-host-marker] c919178d+diag1 OnEvent_set=", host.options.OnEvent != nil, " graph=", host.options.GraphId, " node=", host.options.NodeId)
 	tools := pigNodeToolSpecs(request, host.options.Gate, host.options.Ungated)
 	extensions, err := pigExtensionSpecs(context.Background(), request, host.options.Gate, func(tool string, ms float64, isError bool) {
 		if host.options.Store != nil {
