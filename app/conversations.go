@@ -137,7 +137,7 @@ func (c *chatState) busy() bool {
 }
 
 func (c *chatState) send() {
-	c.sendText(strings.TrimSpace(c.draft))
+	c.sendText(c.draftForSend())
 }
 
 func (c *chatState) sendText(text string) {
@@ -163,9 +163,7 @@ func (c *chatState) sendText(text string) {
 		return
 	}
 	onUI(c.window, func() {
-		if stripSpace(c.draft) == text {
-			c.draft = ""
-		}
+		c.clearDraftIf(text)
 		c.attachments = nil
 		c.focusComposer = true
 		c.status = ""
@@ -657,7 +655,7 @@ func (c *chatState) composerButton(ctx *ui.Context) {
 	color := t.PrimaryText
 	button := ui.Box(ctx).Size(th.Space(9), th.Space(9)).Radius(t.Radius.Full).Center().
 		Label(label).Tooltip(label).Focusable().Background(t.Primary)
-	if mode == composerSend && strings.TrimSpace(c.draft) == "" {
+	if mode == composerSend && c.draftForSend() == "" {
 		color = t.Muted
 		button.Background(t.Hover)
 	}
@@ -668,10 +666,40 @@ func (c *chatState) composerButton(ctx *ui.Context) {
 		case composerResume:
 			go c.setPaused(false)
 		default:
-			go c.send()
+			// The draft belongs to the composer field, which writes it on this thread.
+			// Reading it here and handing the text to the goroutine is what keeps the
+			// send path from reading a string while the reader types into it.
+			text := c.draftForSend()
+			go c.sendText(text)
 		}
 	})
 	button.Children(func() {
 		ui.Icon(ctx, icon).Size(gwtheme.Icon, gwtheme.Icon).TextColor(color)
 	})
+}
+
+// draftForSend is the text the send path sends, read under the same lock the
+// composer field writes with. The button starts a goroutine, so reading draft
+// directly there is one goroutine reading what the field writes.
+func (c *chatState) draftForSend() string {
+	c.draftMu.Lock()
+	defer c.draftMu.Unlock()
+	return strings.TrimSpace(c.draft)
+}
+
+// setDraft writes the draft from anywhere that is not the field itself.
+func (c *chatState) setDraft(text string) {
+	c.draftMu.Lock()
+	c.draft = text
+	c.draftMu.Unlock()
+}
+
+// clearDraftIf still clears the draft when it still holds text, which is how a
+// successful send clears what the reader typed and nothing they typed since.
+func (c *chatState) clearDraftIf(text string) {
+	c.draftMu.Lock()
+	if stripSpace(c.draft) == text {
+		c.draft = ""
+	}
+	c.draftMu.Unlock()
 }

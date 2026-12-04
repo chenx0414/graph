@@ -222,31 +222,34 @@ type chatState struct {
 	expanded       map[string]bool
 	window         *mygo.Window
 	api            apiClient
-	draft          string
-	caret          int
-	pendingCaret   int
-	menuTrigger    *composerTrigger
-	menuActive     int
-	menuDismissed  string
-	pathQuery      string
-	pathItems      []composerPathEntry
-	pathLoading    bool
-	skillItems     []composerSkillEntry
-	skillsLoading  bool
-	modelPicker    modelPickerState
-	providerOn     func(string) bool
-	projectID      string
-	projectRoot    string
-	attachments    []composerAttachment
-	clipboard      systemClipboard
-	pictures       pictureCache
-	pictureCount   int
-	focusComposer  bool
-	active         string
-	source         agentChatSource
-	agentTitle     string
-	agentStatus    string
-	status         string
+	// draftMu guards draft: the composer field writes it on the UI thread while the
+	// send path reads it from the goroutine the button starts.
+	draftMu       sync.Mutex
+	draft         string
+	caret         int
+	pendingCaret  int
+	menuTrigger   *composerTrigger
+	menuActive    int
+	menuDismissed string
+	pathQuery     string
+	pathItems     []composerPathEntry
+	pathLoading   bool
+	skillItems    []composerSkillEntry
+	skillsLoading bool
+	modelPicker   modelPickerState
+	providerOn    func(string) bool
+	projectID     string
+	projectRoot   string
+	attachments   []composerAttachment
+	clipboard     systemClipboard
+	pictures      pictureCache
+	pictureCount  int
+	focusComposer bool
+	active        string
+	source        agentChatSource
+	agentTitle    string
+	agentStatus   string
+	status        string
 	// pending is a standing fact about work in flight that the console started
 	// (opening a new agent context). A successful read clears status, so a notice
 	// that has to stay on screen while the request runs lives here instead.
