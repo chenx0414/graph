@@ -122,3 +122,17 @@ func applyLiveStreams(messages []transcriptMessage, payload []byte) []transcript
 	}
 	return messages
 }
+
+// messageInterrupted reports an answer that was cut off: the operation behind it
+// stopped before the answer finished. The store records this as cancelled, and the
+// conversation view reports an interrupted turn as stopped.
+func messageInterrupted(message transcriptMessage) bool {
+	if message.Role != "assistant" {
+		return false
+	}
+	switch message.State {
+	case "cancelled", "interrupted", "stopped":
+		return true
+	}
+	return false
+}

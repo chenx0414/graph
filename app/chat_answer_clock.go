@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -100,15 +101,103 @@ func (c *chatState) rememberAnswerClock(key string, elapsed time.Duration) {
 // or keeps its last reading above the answer that just landed. It asks for the
 // next second while the answer runs, so the window keeps counting on its own.
 func (c *chatState) answerClockRow(ctx *ui.Context, message transcriptMessage) {
-	elapsed, ok := c.answerClock(message, ctx.Now())
+	label, ok := c.answerClockLabel(ctx, message)
 	if !ok {
 		return
 	}
 	t := gwtheme.Of(ctx)
+	kit.Text(ctx, label, t.Text.Xs).TextColor(t.Muted).SingleLine()
+}
+
+// answerClockLabel is the stopwatch reading, and whether there is one to show. It is
+// separate from the row so the state word and the retry can share that one line
+// instead of adding a line of their own.
+func (c *chatState) answerClockLabel(ctx *ui.Context, message transcriptMessage) (string, bool) {
+	elapsed, ok := c.answerClock(message, ctx.Now())
+	if !ok {
+		return "", false
+	}
 	label := "已用时 " + codexWorkedFor(elapsed)
 	if c.answerClockRuns(message) {
 		label = "正在回复 · 用时 " + codexWorkedFor(elapsed)
 		ctx.After(time.Second)
 	}
-	kit.Text(ctx, label, t.Text.Xs).TextColor(t.Muted).SingleLine()
+	return label, true
+}
+
+// answerStateLabel is the word the transcript puts over an answer whose state the
+// stopwatch cannot express. A finished or running answer says nothing here: the
+// stopwatch and its "正在回复" already carry those. An interrupted one has to say so,
+// because otherwise it looks exactly like an answer that ended on purpose.
+func (c *chatState) answerStateLabel(message transcriptMessage) string {
+	if messageInterrupted(message) {
+		return "已中断"
+	}
+	if messagePhaseOf(message) == messagePhaseFailed {
+		return "已失败"
+	}
+	return ""
+}
+
+// retryTextFor is the text a retry would send: the user message that opened the
+// round this answer belongs to. A reply with no user message before it has nothing
+// to send again, and a reply that finished has nothing to recover.
+func (c *chatState) retryTextFor(answer transcriptMessage) (string, bool) {
+	if !messageInterrupted(answer) {
+		return "", false
+	}
+	found := -1
+	for index := range c.messages {
+		if c.messages[index].ID == answer.ID {
+			found = index
+			break
+		}
+	}
+	if found < 0 {
+		return "", false
+	}
+	for index := found - 1; index >= 0; index-- {
+		if c.messages[index].Role != "user" {
+			continue
+		}
+		if text := strings.TrimSpace(c.messages[index].Text); text != "" {
+			return text, true
+		}
+		return "", false
+	}
+	return "", false
+}
+
+// answerStateRow draws the state word and the retry beside the stopwatch reading, on
+// the same line, so nothing below it moves when the state appears. It draws nothing
+// for an answer whose state the stopwatch already carries.
+func (c *chatState) answerStateRow(ctx *ui.Context, message transcriptMessage) {
+	label := c.answerStateLabel(message)
+	text, retryable := c.retryTextFor(message)
+	clock, hasClock := c.answerClockLabel(ctx, message)
+	if label == "" && !retryable && !hasClock {
+		return
+	}
+	t := gwtheme.Of(ctx)
+	th := ctx.Theme()
+	// The height is the stopwatch line's, fixed: the retry button is taller than the
+	// text beside it, so without this the answer below moves the moment a reply is
+	// interrupted.
+	row := ui.Row(ctx).FillWidth().Gap(th.Space(2)).AlignItems(ui.Center).
+		Height(gwtheme.Of(ctx).Text.Xs * 1)
+	row.Children(func() {
+		if hasClock {
+			kit.Text(ctx, clock, t.Text.Xs).TextColor(t.Muted).SingleLine()
+		}
+		if label != "" {
+			kit.Text(ctx, label, t.Text.Xs).TextColor(t.Muted).SingleLine()
+		}
+		if retryable {
+			retry := kit.Button(ctx, "重试", kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSm}).
+				Label("重试")
+			if retry.Clicked() {
+				onUI(c.window, func() { c.sendText(text) })
+			}
+		}
+	})
 }

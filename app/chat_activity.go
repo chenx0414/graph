@@ -404,7 +404,10 @@ func (c *chatState) plainMessageRow(ctx *ui.Context, message transcriptMessage) 
 	if !mine {
 		th := ctx.Theme()
 		ui.Column(ctx).FillWidth().Gap(th.Space(1)).Children(func() {
-			c.answerClockRow(ctx, message)
+			// The state word goes on the stopwatch row, not in a row of its own: a
+			// reply that grows a line the moment it is interrupted is the shift this
+			// project removed, and the stopwatch row already reserves the height.
+			c.answerStateRow(ctx, message)
 			if markdownHasTable(message.Text) {
 				fade := ui.Box(ctx).FillWidth().MaskLinearGradient(chatRightFade())
 				fade.Children(func() { c.markdownMessage(ctx, message) })
