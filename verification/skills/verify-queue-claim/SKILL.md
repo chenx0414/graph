@@ -96,21 +96,50 @@ Then follow `/maintain-formal-verification-skill` for the upkeep loop.
 
 ## Coverage record
 
-- **Covered at commit:** `dc5869e194db2e59d98dd37e1ebd316f6e265ecd`
+- **Covered at commit:** `8ad1eb4a098358c0be216fc9297b3f63ea9868a7`
 - **Covered files:** `core_kernel_queue.go`, `core_node_queue.go`,
   `core_node_executor.go`, `core_store_executor.go`, `core_stranded_delivered.go`
 - **Recheck trigger:** any change to those files, to `MaxStrandedRequeues`, or to the
   `kernel_queue` state values. Move the sync commit forward only after confirming the
   model still describes the code at the new commit.
+- **Last maintained:** 2026-12-05, from `dc5869e1` to `8ad1eb4a`. None of the five
+  covered files changed in that range, and the model still describes them: `ClaimQueued`
+  is still one transaction over read/guard/write, `NodeQueue.Claim` still refuses a node
+  that holds a claimed row, `RunNode` still loops `Claim` until nil, `BEGIN IMMEDIATE` is
+  still at `core_store_executor.go:60`, and `MaxStrandedRequeues` is still `3` and still
+  in `core_stranded_delivered.go`. The check passed unchanged, so this run was in sync
+  rather than updated.
 
 ## What this has proven so far
 
-At `dc5869e1`, the model passes: 31105 states generated, 9072 distinct, complete
-search, depth 25. Three breaks were shown to be caught, each on a mutated copy of the
-model, never on the committed one:
+At `8ad1eb4a`, the model passes: 31105 states generated, 9072 distinct, complete search,
+depth 25 — the same counts as at `dc5869e1`, which is what "the code did not change"
+looks like from here. Three breaks are caught, each on a mutated copy of the model,
+never on the committed one:
 
 | Break | Caught by |
 |---|---|
-| remove `NodeQueue.Claim`'s busy check | `NoConcurrentClaim` violated |
-| remove `ClaimQueued`'s `invalid_queue` guard | claim-count bound violated |
-| remove the requeue limit in `Release` | `NoRequeueBeyondLimit` violated |
+| remove `NodeQueue.Claim`'s busy check (the `\A j ... state[j] = "claimed"` guard) | `NoConcurrentClaim` violated |
+| remove the requeue limit in `Release` (`requeues[i] < MaxRequeues`) | `NoRequeueBeyondLimit` violated |
+| a finished row staying `claimed` (as if `FinishQueued` wrote nothing) | `ClaimHeld` violated |
+
+`NoClaimBeyondLimit` is **not** an independent property: `claims` is typed
+`[Items -> 0..MaxClaims]`, so the invariant is true of every state the model can
+reach, and no mutation of the transitions can break it. It stays as a type check on
+the counter, and it is not evidence that the code bounds its claims. The
+`claimed`/`done` rows that `RetryQueueItem` (`core_kernel_graph_control.go:19`) and
+`BlockQueued` (`core_kernel_executions.go:133`) put back to `queued` with no bound are
+still **not modelled** — see below.
+
+## What it does not cover, precisely
+
+- **`RetryQueueItem`** (`core_kernel_graph_control.go:19`) sets `state='queued'` and
+  `generation=generation+1` for a row in any state, with no guard and no counter. It is
+  reached from `core_graph_service_control.go:184`. If a turn can be retried from the
+  UI without bound, that path has no limit; the model's `Release` does not describe it.
+- **`BlockQueued`** (`core_kernel_executions.go:133`) puts a `claimed` row back to
+  `queued`; the model has no blocked state.
+- **`core_kernel_recovery.go:65`** sets any `claimed` row of a node to a failed state
+  in one statement, and pauses that node's queue.
+- `RequeueStrandedDelivered` on the `messages` table, `busy_timeout` retry, connection
+  pooling, crash recovery between claim and finish, and paused nodes.
