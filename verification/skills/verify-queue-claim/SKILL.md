@@ -96,31 +96,34 @@ Then follow `/maintain-formal-verification-skill` for the upkeep loop.
 
 ## Coverage record
 
-- **Covered at commit:** `b025797ad3e50d9463e6944f49bb8714c6249c4e`
+- **Covered at commit:** `99880ee9f5219f853cedd4a1d4de95e7a08f8072`
 - **Covered files:** `core_kernel_queue.go`, `core_node_queue.go`,
   `core_node_executor.go`, `core_store_executor.go`, `core_stranded_delivered.go`
 - **Recheck trigger:** any change to those files, to `MaxStrandedRequeues`, or to the
   `kernel_queue` state values. Move the sync commit forward only after confirming the
   model still describes the code at the new commit.
-- **Last maintained:** 2026-12-09, from `b3201aaa` to `b025797a`. Re-checked against the
-  code, not assumed: all nine files that matter were unchanged, every covered function
-  is still in its own file at the line the model points to (no rename, no move), and
-  the four code points hold — `ClaimQueued` keeps the `invalid_queue` guard (lines
-  113-115) between its read and its `UPDATE ... state='claimed'` inside one
-  `Store.Transaction`, `NodeQueue.Claim` still refuses a node holding a claimed row,
-  `BEGIN IMMEDIATE` is still at `core_store_executor.go:60`, `MaxStrandedRequeues` is
-  still `3`. Same counts as every run since `dc5869e1` (31105 generated, 9072 distinct,
-  depth 25), so this run was in sync, not updated.
-- **Maintenance history:** in sync on 2026-12-05, 12-06, 12-07, 12-08 and 12-09, all
-  five runs over the same code and with the same state counts. Each earlier run's detail
-  was the same as the one above and was collapsed here so this record does not grow
-  without bound; the per-run reasoning lives in that run's commit message. Five
-  consecutive passes over untouched code is the signal that this check's upkeep is done
-  and that the open gap below, not more re-running, is what deserves the next effort.
+- **Last maintained:** 2026-12-10, from `b025797a` to `99880ee9`. Nothing under
+  `backend/` changed in that range at all, and every code point was still verified
+  against the source rather than assumed: the nine functions are in their own files at
+  the lines the model points to (no rename, no move), `ClaimQueued` keeps the
+  `invalid_queue` guard at lines 113-115 between its read and its
+  `UPDATE ... state='claimed'` inside one `Store.Transaction`, `NodeQueue.Claim` still
+  refuses a node holding a claimed row, `BEGIN IMMEDIATE` is still at
+  `core_store_executor.go:60`, `MaxStrandedRequeues` is still `3`. Same counts as every
+  run since `dc5869e1` (31105 generated, 9072 distinct, depth 25), so this run was in
+  sync, not updated.
+- **Maintenance history:** in sync on 2026-12-05 through 12-10, six runs over the same
+  code with the same state counts; `backend/` has not changed since `dc5869e1`. Each
+  earlier run's detail matched the one above, so they are collapsed here and the
+  per-run reasoning lives in that run's commit message. Six consecutive passes over
+  untouched code is a conclusion, not a coincidence: this check's upkeep is finished,
+  and the open gap below — not another re-run — is what deserves the next effort.
+  A future daily run can stop after step 3 when `git log <sync>..HEAD -- backend/` is
+  empty, report in sync, and still owes a break test only when it moved the sync commit.
 
 ## What this has proven so far
 
-At `b025797a`, the model passes: 31105 states generated, 9072 distinct, complete search,
+At `99880ee9`, the model passes: 31105 states generated, 9072 distinct, complete search,
 depth 25 — the same counts as every run since `dc5869e1`, which is what "the code did
 not change" looks like from here. Three breaks are caught, each on a mutated copy of
 the model, never on the committed one; all three were re-confirmed on 2026-12-06:
