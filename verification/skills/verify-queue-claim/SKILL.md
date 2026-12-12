@@ -96,13 +96,13 @@ Then follow `/maintain-formal-verification-skill` for the upkeep loop.
 
 ## Coverage record
 
-- **Covered at commit:** `2463202b7b7783fa4a38eaa58445fab1bee4d718`
+- **Covered at commit:** `dae3dc90c8292aa04b5f285bb60275a1dfd65ba8`
 - **Covered files:** `core_kernel_queue.go`, `core_node_queue.go`,
   `core_node_executor.go`, `core_store_executor.go`, `core_stranded_delivered.go`
 - **Recheck trigger:** any change to those files, to `MaxStrandedRequeues`, or to the
   `kernel_queue` state values. Move the sync commit forward only after confirming the
   model still describes the code at the new commit.
-- **Last maintained:** 2026-12-11, from `99880ee9` to `2463202b`. Nothing under
+- **Last maintained:** 2026-12-12, from `2463202b` to `dae3dc90`. Nothing under
   `backend/` changed in that range, and every code point was still verified against the
   source rather than assumed: `ClaimQueued` keeps the `invalid_queue` guard at lines
   113-115 between its read and its `UPDATE ... state='claimed'` inside one
@@ -111,10 +111,10 @@ Then follow `/maintain-formal-verification-skill` for the upkeep loop.
   `core_store_executor.go:60`, `MaxStrandedRequeues` is still `3`. Same counts as every
   run since `dc5869e1` (31105 generated, 9072 distinct, depth 25), so this run was in
   sync, not updated.
-- **Maintenance history:** in sync on 2026-12-05 through 12-11, seven runs over the same
+- **Maintenance history:** in sync on 2026-12-05 through 12-12, eight runs over the same
   code with the same state counts; `backend/` has not changed since `dc5869e1`. Each
   earlier run's detail matched the one above, so they are collapsed here and the
-  per-run reasoning lives in that run's commit message. Seven consecutive passes over
+  per-run reasoning lives in that run's commit message. Eight consecutive passes over
   untouched code is a conclusion, not a coincidence: this check's upkeep is finished,
   and the open gap below — not another re-run — is what deserves the next effort.
   A future daily run can stop after step 3 when `git log <sync>..HEAD -- backend/` is
@@ -123,7 +123,7 @@ Then follow `/maintain-formal-verification-skill` for the upkeep loop.
 
 ## What this has proven so far
 
-At `2463202b`, the model passes: 31105 states generated, 9072 distinct, complete search,
+At `dae3dc90`, the model passes: 31105 states generated, 9072 distinct, complete search,
 depth 25 — the same counts as every run since `dc5869e1`, which is what "the code did
 not change" looks like from here. Three breaks are caught, each on a mutated copy of
 the model, never on the committed one; all three were re-confirmed on 2026-12-06:
